@@ -6,7 +6,7 @@ import {
   FaRoute,
   FaRobot,
 } from "react-icons/fa";
-
+import { Card, Container, SectionTitle } from "../ui";
 const features = [
   {
     icon: <FaMapMarkedAlt size={40} className="text-blue-600" />,
@@ -43,37 +43,24 @@ const features = [
 function Features() {
   return (
     <section className="bg-slate-50 py-24">
-      <div className="max-w-7xl mx-auto px-6">
-        <div className="text-center">
-          <h2 className="text-5xl font-bold">
-            Everything You Need for a Perfect Trip
-          </h2>
-
-          <p className="mt-6 text-gray-600 text-lg max-w-3xl mx-auto">
-            TravelSync brings planning, budgeting, navigation, collaboration,
-            and memories together in one platform.
-          </p>
-        </div>
+      <Container>
+        <SectionTitle
+          title="Everything You Need for a Perfect Trip"
+          subtitle="TravelSync brings planning, budgeting, navigation, collaboration, and memories together in one platform."
+        />
 
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 mt-16">
           {features.map((feature, index) => (
-            <div
-              key={index}
-              className="bg-white rounded-2xl shadow-md p-8 hover:shadow-xl transition duration-300"
-            >
+            <Card key={index} className="p-8">
               {feature.icon}
 
-              <h3 className="text-2xl font-semibold mt-6">
-                {feature.title}
-              </h3>
+              <h3 className="text-2xl font-semibold mt-6">{feature.title}</h3>
 
-              <p className="text-gray-600 mt-4">
-                {feature.desc}
-              </p>
-            </div>
+              <p className="text-gray-600 mt-4">{feature.desc}</p>
+            </Card>
           ))}
         </div>
-      </div>
+      </Container>
     </section>
   );
 }

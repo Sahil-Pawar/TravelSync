@@ -1,40 +1,59 @@
-import { FaPlaneDeparture } from "react-icons/fa";
+import { Link } from "react-router-dom";
+import { Button } from "../ui";
 
 function Navbar() {
   return (
-    <nav className="w-full bg-white shadow-md">
-      <div className="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+    <header className="sticky top-0 z-50 bg-white/80 backdrop-blur-md shadow-sm">
+      <nav className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
 
         {/* Logo */}
-        <div className="flex items-center gap-2">
-          <FaPlaneDeparture className="text-blue-600 text-3xl" />
-          <h1 className="text-2xl font-bold text-blue-600">
-            TravelSync
-          </h1>
-        </div>
+        <Link
+          to="/"
+          className="text-3xl font-bold text-blue-600"
+        >
+          TravelSync
+        </Link>
 
-        {/* Navigation */}
-        <ul className="hidden md:flex items-center gap-8 text-gray-700 font-medium">
-          <li className="hover:text-blue-600 cursor-pointer">Home</li>
-          <li className="hover:text-blue-600 cursor-pointer">Features</li>
-          <li className="hover:text-blue-600 cursor-pointer">Trips</li>
-          <li className="hover:text-blue-600 cursor-pointer">About</li>
-          <li className="hover:text-blue-600 cursor-pointer">Contact</li>
+        {/* Desktop Navigation */}
+        <ul className="hidden md:flex items-center gap-8 font-medium">
+          <li>
+            <Link to="/" className="hover:text-blue-600 transition">
+              Home
+            </Link>
+          </li>
+
+          <li>
+            <a href="#features" className="hover:text-blue-600 transition">
+              Features
+            </a>
+          </li>
+
+          <li>
+            <a href="#destinations" className="hover:text-blue-600 transition">
+              Destinations
+            </a>
+          </li>
+
+          <li>
+            <a href="#about" className="hover:text-blue-600 transition">
+              About
+            </a>
+          </li>
         </ul>
 
-        {/* Buttons */}
-        <div className="flex gap-3">
-          <button className="px-5 py-2 rounded-lg border border-blue-600 text-blue-600 hover:bg-blue-50">
+        {/* Action Buttons */}
+        <div className="hidden md:flex items-center gap-3">
+          <Button variant="secondary">
             Login
-          </button>
+          </Button>
 
-          <button className="px-5 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700">
+          <Button>
             Sign Up
-          </button>
+          </Button>
         </div>
 
-      </div>
-    </nav>
+      </nav>
+    </header>
   );
 }
 
