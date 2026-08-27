@@ -1,0 +1,40 @@
+const trips = [
+  {
+    id: 1,
+    title: "Goa Family Vacation",
+    location: "Goa, India",
+    startDate: "15 Aug 2026",
+    endDate: "20 Aug 2026",
+    budget: 45000,
+    spent: 18000,
+    members: 5,
+    status: "Upcoming",
+    image: "https://picsum.photos/600/400?random=11",
+  },
+  {
+    id: 2,
+    title: "Manali Adventure",
+    location: "Himachal Pradesh",
+    startDate: "10 Sep 2026",
+    endDate: "16 Sep 2026",
+    budget: 60000,
+    spent: 22000,
+    members: 4,
+    status: "Planning",
+    image: "https://picsum.photos/600/400?random=12",
+  },
+  {
+    id: 3,
+    title: "Jaipur Heritage Tour",
+    location: "Rajasthan",
+    startDate: "25 Oct 2026",
+    endDate: "30 Oct 2026",
+    budget: 35000,
+    spent: 5000,
+    members: 3,
+    status: "Upcoming",
+    image: "https://picsum.photos/600/400?random=13",
+  },
+];
+
+export default trips;
