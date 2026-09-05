@@ -2,12 +2,11 @@
 FROM maven:3.9.9-eclipse-temurin-21-alpine AS builder
 WORKDIR /app
 
-# Copy pom.xml and pre-fetch dependencies for Docker caching
+# Copy pom.xml and source code
 COPY pom.xml ./
-RUN mvn dependency:go-offline -B
-
-# Copy source and package jar
 COPY src ./src
+
+# Build production jar skipping tests
 RUN mvn clean package -DskipTests
 
 # Stage 2: Production JRE 21 Runtime
