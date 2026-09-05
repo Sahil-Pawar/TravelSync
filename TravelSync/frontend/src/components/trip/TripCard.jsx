@@ -5,6 +5,7 @@ import {
   FaMapMarkerAlt,
   FaUsers,
   FaArrowRight,
+  FaTicketAlt,
 } from "react-icons/fa";
 
 function TripCard({ trip }) {
@@ -106,14 +107,22 @@ function TripCard({ trip }) {
           </div>
         </div>
 
-        {/* View Details CTA */}
-        <div className="mt-6 pt-2">
+        {/* Action Buttons */}
+        <div className="mt-6 pt-2 flex gap-2">
           <Link
             to={`/trip/${trip.id}`}
-            className="w-full flex items-center justify-center gap-2 bg-slate-900 group-hover:bg-blue-600 text-white py-3 rounded-2xl font-bold text-xs shadow-md transition-all duration-300"
+            className="flex-1 flex items-center justify-center gap-1.5 bg-slate-900 group-hover:bg-blue-600 text-white py-2.5 rounded-2xl font-bold text-xs shadow-md transition-all duration-300"
           >
-            <span>{t('trips.trip_details_title', 'View Trip Details')}</span>
-            <FaArrowRight className="text-[10px] transform group-hover:translate-x-1 transition-transform" />
+            <span>{t('trips.trip_details_title', 'View Details')}</span>
+            <FaArrowRight className="text-[10px] transform group-hover:translate-x-0.5 transition-transform" />
+          </Link>
+          <Link
+            to={`/tourist?tripId=${trip.id}`}
+            className="flex-none flex items-center justify-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 py-2.5 rounded-2xl font-bold text-xs transition-colors"
+            title="View Family Travel Pass"
+          >
+            <FaTicketAlt className="text-xs text-emerald-600" />
+            <span>Pass</span>
           </Link>
         </div>
       </div>

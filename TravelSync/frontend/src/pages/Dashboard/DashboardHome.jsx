@@ -57,6 +57,8 @@ function DashboardHome() {
   const totalTrips = trips.length;
   const completedTrips = trips.filter((t) => (t.status || "").toLowerCase() === "completed").length;
   const plannedTrips = totalTrips - completedTrips;
+  const latestTrip = trips[trips.length - 1] || trips[0];
+  const activeTripBudget = latestTrip?.budget != null ? Number(latestTrip.budget) : 0;
   const totalBudget = trips.reduce((sum, t) => sum + (Number(t.budget) || 0), 0);
   const totalSpent = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
@@ -88,7 +90,7 @@ function DashboardHome() {
             </Link>
 
             <Link
-              to="/budget"
+              to={latestTrip ? `/budget?tripId=${latestTrip.id}` : "/budget"}
               className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 px-5 py-3 rounded-2xl font-bold text-xs sm:text-sm backdrop-blur-sm transition"
             >
               <FaWallet /> {t('dashboard.budget_split', 'Budget & Splitwise')}
@@ -128,15 +130,17 @@ function DashboardHome() {
           </div>
         </div>
 
-        {/* Total Budget */}
+        {/* Trip Budget */}
         <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm flex items-center gap-5">
           <div className="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-2xl shadow-inner">
             <FaWallet />
           </div>
           <div>
-            <p className="text-xs font-bold uppercase text-slate-400 tracking-wider">{t('dashboard.total_budget', 'Total Budget')}</p>
-            <h3 className="text-2xl font-black text-indigo-600 mt-1">₹{totalBudget.toLocaleString()}</h3>
-            <span className="text-xs text-indigo-600 font-semibold">Allocated Fund</span>
+            <p className="text-xs font-bold uppercase text-slate-400 tracking-wider">{t('dashboard.total_budget', 'Trip Budget')}</p>
+            <h3 className="text-2xl font-black text-indigo-600 mt-1">₹{activeTripBudget.toLocaleString()}</h3>
+            <span className="text-xs text-indigo-600 font-semibold">
+              {latestTrip?.destination || "Active Trip"}
+            </span>
           </div>
         </div>
 
@@ -214,7 +218,7 @@ function DashboardHome() {
                   <div className="flex items-center gap-4 self-end sm:self-center">
                     <div className="text-right">
                       <span className="text-xs font-black text-slate-700 block">
-                        ₹{(trip.budget ? Number(trip.budget) : 45000).toLocaleString()}
+                        ₹{Number(trip.budget || 0).toLocaleString()}
                       </span>
                       <span className="text-[10px] text-emerald-600 font-semibold">
                         {trip.status || t('common.upcoming', 'Upcoming')}
@@ -222,7 +226,7 @@ function DashboardHome() {
                     </div>
 
                     <Link
-                      to="/budget"
+                      to={`/budget?tripId=${trip.id}`}
                       className="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-800 rounded-xl text-xs font-bold transition shadow-sm"
                     >
                       {t('dashboard.budget_split', 'Budget & Split')}

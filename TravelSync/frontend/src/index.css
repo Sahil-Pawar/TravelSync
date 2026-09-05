@@ -154,3 +154,16 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Leaflet Custom Marker Resets */
+.leaflet-div-icon {
+  background: transparent !important;
+  border: none !important;
+}
+.custom-sos-marker-icon,
+.custom-marker-icon,
+.custom-visited-marker,
+.custom-pending-marker {
+  background: transparent !important;
+  border: none !important;
+}

@@ -44,7 +44,8 @@ export default function ChatWidget({ tripId }) {
     setIsConnecting(true);
 
     const token = localStorage.getItem("token");
-    const socket = new SockJS("http://localhost:8080/ws");
+    const wsUrl = import.meta.env.VITE_WS_URL || "http://localhost:8080/ws";
+    const socket = new SockJS(wsUrl);
     const stompClient = new Client({
       webSocketFactory: () => socket,
       connectHeaders: { Authorization: `Bearer ${token}` },

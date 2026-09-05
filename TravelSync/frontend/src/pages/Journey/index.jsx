@@ -1,9 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import DashboardLayout from "../../layouts/DashboardLayout";
 import { useTranslation } from "react-i18next";
 import LiveTracker from "../../components/trip/LiveTracker";
 import initialMockTrips from "../../data/tripData";
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
+import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import toast from "react-hot-toast";
 import { getTrips } from "../../api/tripApi";
@@ -24,6 +25,10 @@ import {
   FaTimes,
   FaCheck,
   FaCompass,
+  FaWhatsapp,
+  FaLocationArrow,
+  FaCrosshairs,
+  FaShieldAlt,
 } from "react-icons/fa";
 
 const CATEGORY_CONFIG = {
@@ -57,24 +62,33 @@ const createCustomMarkerIcon = (item) => {
 
 function MapUpdater({ activities, activeMembers }) {
   const map = useMap();
+  const hasFittedRef = useRef(false);
+
   useEffect(() => {
     if (!map) return;
     try {
       const validPoints = [
-        ...activities.filter(a => a.latitude && a.longitude).map(a => [a.latitude, a.longitude]),
-        ...activeMembers.filter(m => m.lat && m.lng).map(m => [m.lat, m.lng]),
+        ...activities
+          .filter(a => a.latitude && a.longitude && !isNaN(Number(a.latitude)) && !isNaN(Number(a.longitude)))
+          .map(a => [Number(a.latitude), Number(a.longitude)]),
+        ...activeMembers
+          .filter(m => m.lat && m.lng && !isNaN(Number(m.lat)) && !isNaN(Number(m.lng)))
+          .map(m => [Number(m.lat), Number(m.lng)]),
       ];
 
-      if (validPoints.length === 1) {
-        map.setView(validPoints[0], 13);
-      } else if (validPoints.length > 1) {
-        const bounds = L.latLngBounds(validPoints);
-        map.fitBounds(bounds, { padding: [50, 50], maxZoom: 15 });
-      } else {
-        map.setView([20.5937, 78.9629], 4);
+      if (validPoints.length > 0 && !hasFittedRef.current) {
+        hasFittedRef.current = true;
+        if (validPoints.length === 1) {
+          map.setView(validPoints[0], 13);
+        } else {
+          const bounds = L.latLngBounds(validPoints);
+          map.fitBounds(bounds, { padding: [50, 50], maxZoom: 14 });
+        }
       }
-    } catch (e) {}
-  }, [activities, activeMembers, map]);
+    } catch (e) {
+      console.warn("MapUpdater error:", e);
+    }
+  }, [activities.length, activeMembers.length, map]);
   return null;
 }
 
@@ -86,6 +100,42 @@ function JourneyPage() {
   const [activities, setActivities] = useState([]);
   const [activeMembers, setActiveMembers] = useState([]);
   
+  // Live user location (current physical position)
+  const [userLocation, setUserLocation] = useState(() => {
+    try {
+      const cached = localStorage.getItem("travelsync_user_gps_coords");
+      return cached ? JSON.parse(cached) : null;
+    } catch (e) {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    if (navigator.geolocation) {
+      const updateLocation = (pos) => {
+        const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setUserLocation(coords);
+        try {
+          localStorage.setItem("travelsync_user_gps_coords", JSON.stringify(coords));
+        } catch (e) {}
+      };
+
+      navigator.geolocation.getCurrentPosition(updateLocation, () => {}, {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 30000,
+      });
+
+      const watchId = navigator.geolocation.watchPosition(updateLocation, () => {}, {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 30000,
+      });
+
+      return () => navigator.geolocation.clearWatch(watchId);
+    }
+  }, []);
+
   // SOS State
   const [isSosActive, setIsSosActive] = useState(false);
   const [showSosModal, setShowSosModal] = useState(false);
@@ -129,8 +179,35 @@ function JourneyPage() {
   const sosMember = activeMembers.find(m => m.isSos);
 
   const toggleSos = () => {
-    setIsSosActive(prev => !prev);
+    const nextState = !isSosActive;
+    setIsSosActive(nextState);
     setShowSosModal(false);
+    if (nextState) {
+      toast.error("🚨 EMERGENCY SOS BROADCASTING! Live beacon sent to all members.", { duration: 6000 });
+    } else {
+      toast.success("SOS deactivated. Glad you are safe! ✅");
+    }
+  };
+
+  const handleShareSosWhatsApp = () => {
+    if (!userLocation?.lat || !userLocation?.lng) {
+      toast.error("Waiting for GPS coordinates... Please click 'Recalibrate GPS'.");
+      return;
+    }
+    const tripName = activeTrip?.destination || activeTrip?.title || "Family Vacation";
+    const mapsUrl = `https://maps.google.com/?q=${userLocation.lat},${userLocation.lng}`;
+    
+    let msg = `🚨 *EMERGENCY SOS: I am Separated / Lost!* 🚨\n\n`;
+    msg += `📍 *Trip:* ${tripName}\n`;
+    msg += `📌 *My Exact Live GPS Coordinates:* ${userLocation.lat.toFixed(6)}, ${userLocation.lng.toFixed(6)}\n\n`;
+    msg += `🗺️ *Tap to Open My Live Google Maps Pin & Navigate:*\n${mapsUrl}\n\n`;
+    msg += `⚠️ _Please reach this location or call me immediately!_`;
+
+    navigator.clipboard?.writeText(msg);
+    toast.success("SOS beacon copied to clipboard! Opening WhatsApp...");
+
+    const encoded = encodeURIComponent(msg);
+    window.open(`https://api.whatsapp.com/send?text=${encoded}`, "_blank");
   };
 
   // Clear any legacy mock SOS events on mount
@@ -163,17 +240,25 @@ function JourneyPage() {
                   YOUR EMERGENCY SOS BEACON IS ACTIVE!
                 </h3>
                 <p className="text-red-100 text-xs font-semibold">
-                  Your live GPS coordinates are being broadcast to all group members with emergency priority.
+                  Your live GPS coordinates ({userLocation?.lat?.toFixed(4)}, {userLocation?.lng?.toFixed(4)}) are being broadcast to all group members.
                 </p>
               </div>
             </div>
 
-            <button
-              onClick={() => setShowSosModal(true)}
-              className="bg-white hover:bg-red-50 text-red-600 font-black px-6 py-2.5 rounded-2xl text-xs uppercase tracking-wider shadow-md transition"
-            >
-              Cancel / I'm Safe Now
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                onClick={handleShareSosWhatsApp}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-2xl text-xs flex items-center gap-1.5 shadow transition"
+              >
+                <FaWhatsapp className="text-sm" /> Share on WhatsApp
+              </button>
+              <button
+                onClick={() => setShowSosModal(true)}
+                className="bg-white hover:bg-red-50 text-red-600 font-black px-5 py-2.5 rounded-2xl text-xs uppercase tracking-wider shadow-md transition"
+              >
+                Cancel / I'm Safe Now
+              </button>
+            </div>
           </div>
         ) : sosMember ? (
           <div className="bg-red-600 text-white p-4 sm:p-5 rounded-3xl shadow-xl shadow-red-600/30 flex flex-col sm:flex-row items-center justify-between gap-4 animate-bounce">
@@ -192,7 +277,9 @@ function JourneyPage() {
             </div>
 
             <a
-              href={`https://www.google.com/maps/dir/?api=1&destination=${sosMember.lat},${sosMember.lng}`}
+              href={`https://www.google.com/maps/dir/?api=1${
+                userLocation?.lat && userLocation?.lng ? `&origin=${userLocation.lat},${userLocation.lng}` : ""
+              }&destination=${sosMember.lat},${sosMember.lng}&travelmode=driving`}
               target="_blank"
               rel="noopener noreferrer"
               className="bg-white text-red-600 hover:bg-red-50 font-extrabold px-6 py-3 rounded-2xl text-sm shadow-md transition flex items-center gap-2"
@@ -282,7 +369,7 @@ function JourneyPage() {
         </div>
 
         {/* Map View */}
-        <div className="flex-1 min-h-[600px] w-full bg-white rounded-3xl border border-gray-100 shadow-lg overflow-hidden relative flex flex-col">
+        <div className="w-full h-[650px] min-h-[600px] bg-white rounded-3xl border border-gray-100 shadow-lg overflow-hidden relative">
           {/* Subtle overlay info about active trip & Companions */}
           <div className="absolute top-4 left-4 z-[1000] bg-white/90 backdrop-blur-md px-4 py-2.5 rounded-2xl shadow-lg border border-gray-100 pointer-events-none flex items-center gap-4">
             <div>
@@ -301,9 +388,10 @@ function JourneyPage() {
 
           <MapContainer
             center={[20.5937, 78.9629]}
-            zoom={4}
+            zoom={5}
             scrollWheelZoom={true}
-            style={{ height: "100%", width: "100%", zIndex: 0 }}
+            style={{ height: "650px", width: "100%", zIndex: 0 }}
+            className="w-full h-full"
           >
             <TileLayer
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -351,7 +439,9 @@ function JourneyPage() {
                           </span>
 
                           <a
-                            href={`https://www.google.com/maps/dir/?api=1&destination=${item.latitude},${item.longitude}`}
+                            href={`https://www.google.com/maps/dir/?api=1${
+                              userLocation?.lat && userLocation?.lng ? `&origin=${userLocation.lat},${userLocation.lng}` : ""
+                            }&destination=${item.latitude},${item.longitude}&travelmode=driving`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-900 text-white font-bold py-1.5 px-3 rounded-xl text-xs shadow transition"
@@ -388,23 +478,38 @@ function JourneyPage() {
               </p>
             </div>
 
-            <div className="flex gap-3 pt-2">
-              <button
-                onClick={() => setShowSosModal(false)}
-                className="flex-1 px-4 py-3 rounded-2xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-sm transition"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={toggleSos}
-                className={`flex-1 px-4 py-3 rounded-2xl font-extrabold text-sm text-white shadow-lg transition ${
-                  isSosActive
-                    ? "bg-slate-800 hover:bg-slate-900 shadow-slate-800/20"
-                    : "bg-red-600 hover:bg-red-700 shadow-red-600/30"
-                }`}
-              >
-                {isSosActive ? "Turn Off SOS" : "Yes, Broadcast SOS"}
-              </button>
+            <div className="space-y-2.5 pt-2">
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setShowSosModal(false)}
+                  className="flex-1 px-4 py-3 rounded-2xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-sm transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={toggleSos}
+                  className={`flex-1 px-4 py-3 rounded-2xl font-extrabold text-sm text-white shadow-lg transition ${
+                    isSosActive
+                      ? "bg-slate-800 hover:bg-slate-900 shadow-slate-800/20"
+                      : "bg-red-600 hover:bg-red-700 shadow-red-600/30"
+                  }`}
+                >
+                  {isSosActive ? "Turn Off SOS" : "🚨 Broadcast SOS Beacon"}
+                </button>
+              </div>
+
+              {!isSosActive && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    toggleSos();
+                    handleShareSosWhatsApp();
+                  }}
+                  className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 transition"
+                >
+                  <FaWhatsapp className="text-base" /> Broadcast Beacon &amp; Open WhatsApp
+                </button>
+              )}
             </div>
           </div>
         </div>

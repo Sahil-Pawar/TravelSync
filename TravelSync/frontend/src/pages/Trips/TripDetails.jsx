@@ -27,7 +27,6 @@ import {
 import ItinerarySection from "../../components/trip/ItinerarySection";
 import ChatWidget from "../../components/trip/ChatWidget";
 import DocumentsTab from "../../components/trip/DocumentsTab";
-import TripGuidelines from "../../components/trip/TripGuidelines";
 
 // Date utility functions for parsing, formatting, and duration calculation
 const parseTripDate = (dateStr) => {
@@ -323,10 +322,10 @@ function TripDetails() {
   }
 
   const destination = trip.destination || trip.title || "Trip Overview";
-  const budget = Number(trip.budget) || 45000;
-  const spent = Number(trip.spent) || Math.round(budget * 0.4);
-  const remaining = budget - spent;
-  const progress = Math.min(100, Math.round((spent / budget) * 100));
+  const budget = trip?.budget != null ? Number(trip.budget) : 0;
+  const spent = Number(trip.spent) || 0;
+  const remaining = Math.max(0, budget - spent);
+  const progress = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
   const isOrganizer = trip.isOrganizer !== false;
   const durationText = calculateTripDuration(trip.startDate, trip.endDate);
 
@@ -454,10 +453,10 @@ function TripDetails() {
           </div>
         </div>
 
-        {/* Quick Links to Budget, Checklist & Memories */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6">
+        {/* Quick Links to Budget, Checklist, Memories & Family Travel Pass */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
           <Link
-            to="/budget"
+            to={`/budget?tripId=${trip.id}`}
             className="glass-card p-5 sm:p-6 rounded-3xl group"
           >
             <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform">
@@ -469,7 +468,7 @@ function TripDetails() {
           </Link>
 
           <Link
-            to="/checklist"
+            to={`/checklist?tripId=${trip.id}`}
             className="glass-card p-5 sm:p-6 rounded-3xl group"
           >
             <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform">
@@ -481,8 +480,8 @@ function TripDetails() {
           </Link>
 
           <Link
-            to="/memories"
-            className="glass-card p-5 sm:p-6 rounded-3xl group sm:col-span-2 md:col-span-1"
+            to={`/memories?tripId=${trip.id}`}
+            className="glass-card p-5 sm:p-6 rounded-3xl group"
           >
             <div className="w-12 h-12 rounded-2xl bg-purple-500/10 text-purple-600 flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform">
               <FaCamera />
@@ -491,9 +490,21 @@ function TripDetails() {
             <p className="text-xs text-gray-500 mt-1 font-medium">Upload and organize family photo albums</p>
             <span className="inline-block mt-4 text-xs font-bold text-blue-600 group-hover:translate-x-1 transition-transform">View Gallery →</span>
           </Link>
+
+          <Link
+            to={`/tourist?tripId=${trip.id}`}
+            className="glass-card p-5 sm:p-6 rounded-3xl group"
+          >
+            <div className="w-12 h-12 rounded-2xl bg-teal-500/10 text-teal-600 flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform">
+              <FaCar />
+            </div>
+            <h3 className="font-extrabold text-lg text-slate-800">Family Pass</h3>
+            <p className="text-xs text-gray-500 mt-1 font-medium">Transport logistics, driver contacts & pass</p>
+            <span className="inline-block mt-4 text-xs font-bold text-teal-600 group-hover:translate-x-1 transition-transform">Open Pass →</span>
+          </Link>
         </div>
 
-        {/* Tabs for Itinerary, Documents, and Logistics & Rules */}
+        {/* Tabs for Itinerary and Documents */}
         <div className="flex bg-white/70 backdrop-blur-xl p-1.5 rounded-2xl border border-white/80 shadow-sm mt-6 sm:mt-8 mb-6 overflow-x-auto no-scrollbar gap-1.5">
           <button
             onClick={() => setActiveTab("itinerary")}
@@ -504,16 +515,6 @@ function TripDetails() {
             }`}
           >
             🗓️ Day-by-Day Itinerary
-          </button>
-          <button
-            onClick={() => setActiveTab("guidelines")}
-            className={`py-2.5 px-5 sm:px-6 font-bold text-xs sm:text-sm rounded-xl transition-all flex-shrink-0 ${
-              activeTab === "guidelines"
-                ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20"
-                : "text-slate-600 hover:text-slate-900 hover:bg-white/80"
-            }`}
-          >
-            🚗 Logistics &amp; Rules
           </button>
           <button
             onClick={() => setActiveTab("documents")}
@@ -530,17 +531,11 @@ function TripDetails() {
         {/* Tab Content */}
         {activeTab === "itinerary" ? (
           <ItinerarySection tripId={id} tripDetails={trip} />
-        ) : activeTab === "documents" ? (
+        ) : (
           <DocumentsTab 
             tripId={id} 
             isOrganizer={isOrganizer} 
             myUserId={localStorage.getItem("userEmail")} 
-          />
-        ) : (
-          <TripGuidelines
-            tripId={id}
-            isOrganizer={isOrganizer}
-            membersCount={members.length > 0 ? members.length : 1}
           />
         )}
 

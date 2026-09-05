@@ -11,12 +11,15 @@ export function NotificationProvider({ children }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [lastNotification, setLastNotification] = useState(null);
   const stompClientRef = useRef(null);
+  const notifChannelRef = useRef(null);
 
   useEffect(() => {
     fetchNotifications();
 
     // 1. Cross-window broadcast channel for notifications
     const channel = new BroadcastChannel("travelsync_notifications_channel");
+    notifChannelRef.current = channel;
+
     channel.onmessage = (event) => {
       if (event.data) {
         const notif = event.data;
@@ -65,7 +68,8 @@ export function NotificationProvider({ children }) {
     const token = localStorage.getItem("token");
     if (token) {
       try {
-        const socket = new SockJS("http://localhost:8080/ws");
+        const wsUrl = import.meta.env.VITE_WS_URL || "http://localhost:8080/ws";
+        const socket = new SockJS(wsUrl);
         const stompClient = new Client({
           webSocketFactory: () => socket,
           connectHeaders: { Authorization: `Bearer ${token}` },
@@ -131,9 +135,9 @@ export function NotificationProvider({ children }) {
 
     // Broadcast to other windows
     try {
-      const channel = new BroadcastChannel("travelsync_notifications_channel");
-      channel.postMessage(newNotif);
-      channel.close();
+      if (notifChannelRef.current) {
+        notifChannelRef.current.postMessage(newNotif);
+      }
       localStorage.setItem("travelsync_broadcast_notification", JSON.stringify(newNotif));
     } catch (e) {}
 

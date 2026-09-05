@@ -50,7 +50,7 @@ function Navbar() {
           </li>
           <li>
             <Link to="/tourist" className="hover:text-blue-600 transition font-bold text-amber-600">
-              {t('nav.tourist_portal', 'Tourist Portal')}
+              {t('nav.tourist_portal', 'Family Travel Pass')}
             </Link>
           </li>
         </ul>

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import DashboardLayout from "../../layouts/DashboardLayout";
 import { useTranslation } from "react-i18next";
 import expenseApi from "../../api/expenseApi";
@@ -30,6 +31,11 @@ import {
   FaSearch,
   FaFilter,
   FaFileCsv,
+  FaLock,
+  FaWhatsapp,
+  FaCopy,
+  FaArrowRight,
+  FaUserCheck,
 } from "react-icons/fa";
 import {
   PieChart,
@@ -65,16 +71,44 @@ const categoryColors = {
 
 function BudgetPage() {
   const { t } = useTranslation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const targetTripId = searchParams.get("tripId");
   const { addNotification } = useNotifications();
+  const currentUserEmail = (localStorage.getItem("userEmail") || "").toLowerCase().trim();
   const currentUserName =
     localStorage.getItem("userName") ||
     localStorage.getItem("userEmail")?.split("@")[0] ||
     "You";
+  const currentUserRole = (localStorage.getItem("userRole") || "").toUpperCase();
 
   const [trips, setTrips] = useState([]);
   const [selectedTripId, setSelectedTripId] = useState("");
   const [realMembers, setRealMembers] = useState([]);
   const [activeViewingUser, setActiveViewingUser] = useState(currentUserName);
+
+  const currentTrip = useMemo(() => {
+    return trips.find((t) => String(t.id) === String(selectedTripId)) || trips[0];
+  }, [trips, selectedTripId]);
+
+  const isTripOrganizer = useMemo(() => {
+    if (!currentTrip) return false;
+    if (currentTrip.isOrganizer === true) return true;
+    if (currentUserRole === "ORGANIZER" || currentUserRole === "ADMIN") return true;
+    if (currentTrip.organizer?.email && currentUserEmail && currentTrip.organizer.email.toLowerCase() === currentUserEmail) return true;
+    if (currentTrip.organizerName && currentUserName && currentTrip.organizerName.toLowerCase() === currentUserName.toLowerCase()) return true;
+    return false;
+  }, [currentTrip, currentUserRole, currentUserEmail, currentUserName]);
+
+  const canDeleteExpense = useCallback((expense) => {
+    if (isTripOrganizer) return true;
+    if (expense.createdByEmail && currentUserEmail) {
+      if (expense.createdByEmail.toLowerCase() === currentUserEmail) return true;
+    }
+    if (expense.paidBy && currentUserName) {
+      if (expense.paidBy.toLowerCase() === currentUserName.toLowerCase()) return true;
+    }
+    return false;
+  }, [isTripOrganizer, currentUserEmail, currentUserName]);
 
   const [totalBudget, setTotalBudget] = useState(45000);
   const [expenses, setExpenses] = useState([]);
@@ -101,14 +135,20 @@ function BudgetPage() {
   const [activeSettlement, setActiveSettlement] = useState(null);
   const [paymentRefId, setPaymentRefId] = useState("");
 
-  // 1. Load trips from backend API
+  // 1. Load trips from backend API and select targetTripId if provided
   useEffect(() => {
+    setLoading(true);
     getTrips()
       .then((res) => {
         if (res.data && Array.isArray(res.data) && res.data.length > 0) {
           setTrips(res.data);
-          setSelectedTripId(String(res.data[0].id));
-          if (res.data[0].budget) setTotalBudget(Number(res.data[0].budget));
+          let found = null;
+          if (targetTripId) {
+            found = res.data.find((t) => String(t.id) === String(targetTripId));
+          }
+          const activeTrip = found || res.data[res.data.length - 1] || res.data[0];
+          setSelectedTripId(String(activeTrip.id));
+          if (activeTrip.budget) setTotalBudget(Number(activeTrip.budget));
         } else {
           setTrips([]);
           setExpenses([]);
@@ -119,7 +159,7 @@ function BudgetPage() {
         console.warn("Could not load trips from backend:", err);
         setLoading(false);
       });
-  }, []);
+  }, [targetTripId]);
 
   // 2. Load members & expenses when selected trip changes
   useEffect(() => {
@@ -173,6 +213,13 @@ function BudgetPage() {
   }, [selectedTripId]);
 
   const activeMembersList = realMembers.length > 0 ? realMembers : [currentUserName];
+
+  const totalSpent = useMemo(() => {
+    return expenses.reduce((acc, curr) => acc + Number(curr.amount || 0), 0);
+  }, [expenses]);
+
+  const remaining = Math.max(0, totalBudget - totalSpent);
+  const progress = totalBudget > 0 ? Math.min(100, (totalSpent / totalBudget) * 100) : 0;
 
   // Splitwise Debts Calculation Algorithm
   const calculateDebts = () => {
@@ -228,6 +275,118 @@ function BudgetPage() {
 
   const debts = calculateDebts();
 
+  // Family Member Balances (Paid vs Fair Share vs Net)
+  const memberBalances = useMemo(() => {
+    if (activeMembersList.length === 0) return [];
+
+    const memberCount = activeMembersList.length;
+    const fairShare = memberCount > 0 ? totalSpent / memberCount : 0;
+
+    let memberPaidMap = {};
+    activeMembersList.forEach((m) => (memberPaidMap[m] = 0));
+
+    expenses.forEach((expense) => {
+      let payer = expense.paidBy || currentUserName;
+      const matchedPayer = activeMembersList.find((m) => m.toLowerCase() === payer.toLowerCase());
+      const finalPayer = matchedPayer || activeMembersList[0];
+      memberPaidMap[finalPayer] = (memberPaidMap[finalPayer] || 0) + Number(expense.amount || 0);
+    });
+
+    return activeMembersList.map((m) => {
+      const paid = memberPaidMap[m] || 0;
+      const net = paid - fairShare;
+      const paidPercent = totalSpent > 0 ? Math.round((paid / totalSpent) * 100) : 0;
+      return {
+        name: m,
+        paid: Math.round(paid),
+        fairShare: Math.round(fairShare),
+        net: Math.round(net),
+        paidPercent,
+        status: net > 0.5 ? "GETS_BACK" : net < -0.5 ? "OWES" : "SETTLED",
+      };
+    });
+  }, [activeMembersList, expenses, totalSpent, currentUserName]);
+
+  // 1-Click WhatsApp Family Split Share
+  const handleShareWhatsAppSplit = () => {
+    if (expenses.length === 0) {
+      toast.error("No expenses logged yet to share.");
+      return;
+    }
+
+    const tripName = currentTrip?.destination || currentTrip?.title || "Family Vacation";
+    const fairShare = Math.round(totalSpent / (activeMembersList.length || 1));
+
+    let msg = `🏖️ *${tripName} — Group Expense & Split Summary*\n\n`;
+    msg += `💰 *Total Trip Spent:* ₹${totalSpent.toLocaleString()}\n`;
+    msg += `👥 *Total Members:* ${activeMembersList.length} (Fair Share: ₹${fairShare.toLocaleString()} / person)\n\n`;
+    msg += `📊 *Individual Member Balances:*\n`;
+
+    memberBalances.forEach((mb) => {
+      if (mb.status === "GETS_BACK") {
+        msg += `• *${mb.name}*: Paid ₹${mb.paid.toLocaleString()} → *Gets Back +₹${mb.net.toLocaleString()}* 🟢\n`;
+      } else if (mb.status === "OWES") {
+        msg += `• *${mb.name}*: Paid ₹${mb.paid.toLocaleString()} → *Owes -₹${Math.abs(mb.net).toLocaleString()}* 🔴\n`;
+      } else {
+        msg += `• *${mb.name}*: Paid ₹${mb.paid.toLocaleString()} → *Settled (₹0)* ⚪\n`;
+      }
+    });
+
+    if (debts.length > 0) {
+      msg += `\n🤝 *Suggested Settlements:*\n`;
+      debts.forEach((debt) => {
+        const key = `${debt.from}->${debt.to}`;
+        const isVerified = settlementStatuses[key]?.status === "VERIFIED";
+        msg += `👉 *${debt.from}* pays *${debt.to}*: ₹${debt.amount.toLocaleString()} ${isVerified ? "*(Cleared ✓)*" : ""}\n`;
+      });
+    }
+
+    msg += `\n✨ _Calculated seamlessly via TravelSync Family Co-Pilot_`;
+
+    navigator.clipboard?.writeText(msg);
+    toast.success("Split summary copied to clipboard! 📋 Opening WhatsApp...");
+
+    const encoded = encodeURIComponent(msg);
+    window.open(`https://api.whatsapp.com/send?text=${encoded}`, "_blank");
+  };
+
+  // Copy text summary to clipboard
+  const handleCopySplitSummary = () => {
+    if (expenses.length === 0) {
+      toast.error("No expenses logged yet.");
+      return;
+    }
+    const tripName = currentTrip?.destination || currentTrip?.title || "Family Vacation";
+    const fairShare = Math.round(totalSpent / (activeMembersList.length || 1));
+
+    let text = `${tripName} — Expense & Split Summary\n\n`;
+    text += `Total Trip Spent: ₹${totalSpent.toLocaleString()}\n`;
+    text += `Total Members: ${activeMembersList.length} (Fair Share: ₹${fairShare.toLocaleString()} / person)\n\n`;
+    text += `Individual Member Balances:\n`;
+
+    memberBalances.forEach((mb) => {
+      if (mb.status === "GETS_BACK") {
+        text += `• ${mb.name}: Paid ₹${mb.paid.toLocaleString()} | Gets Back +₹${mb.net.toLocaleString()}\n`;
+      } else if (mb.status === "OWES") {
+        text += `• ${mb.name}: Paid ₹${mb.paid.toLocaleString()} | Owes -₹${Math.abs(mb.net).toLocaleString()}\n`;
+      } else {
+        text += `• ${mb.name}: Paid ₹${mb.paid.toLocaleString()} | Settled (₹0)\n`;
+      }
+    });
+
+    if (debts.length > 0) {
+      text += `\nSuggested Settlements:\n`;
+      debts.forEach((debt) => {
+        const key = `${debt.from}->${debt.to}`;
+        const isVerified = settlementStatuses[key]?.status === "VERIFIED";
+        text += `• ${debt.from} pays ${debt.to}: ₹${debt.amount.toLocaleString()} ${isVerified ? "(Cleared ✓)" : ""}\n`;
+      });
+    }
+
+    navigator.clipboard?.writeText(text);
+    toast.success("Split summary copied to clipboard! 📋");
+  };
+
   // Fetch expenses without any fake fallbacks
   const fetchExpenses = useCallback(async (tripId) => {
     if (!tripId) {
@@ -271,10 +430,6 @@ function BudgetPage() {
       channel.close();
     } catch (e) {}
   };
-
-  const totalSpent = expenses.reduce((acc, curr) => acc + Number(curr.amount || 0), 0);
-  const remaining = Math.max(0, totalBudget - totalSpent);
-  const progress = totalBudget > 0 ? Math.min(100, (totalSpent / totalBudget) * 100) : 0;
 
   // Filtered Expenses
   const filteredExpenses = useMemo(() => {
@@ -360,14 +515,17 @@ function BudgetPage() {
   const handleDeleteExpense = async (id) => {
     try {
       await expenseApi.deleteExpense(id);
-    } catch (err) {}
-    setExpenses((prev) => {
-      const updated = prev.filter((e) => e.id !== id);
-      localStorage.setItem(`travelsync_expenses_${selectedTripId}`, JSON.stringify(updated));
-      return updated;
-    });
-    notifyExpenseChange();
-    toast.success("Expense removed");
+      setExpenses((prev) => {
+        const updated = prev.filter((e) => e.id !== id);
+        localStorage.setItem(`travelsync_expenses_${selectedTripId || "global"}`, JSON.stringify(updated));
+        return updated;
+      });
+      notifyExpenseChange();
+      toast.success("Expense removed");
+    } catch (err) {
+      const errMsg = err?.response?.data?.message || err?.message || "Unauthorized: Only the creator or Trip Lead can delete this expense";
+      toast.error(errMsg);
+    }
   };
 
   // Clear All Expenses
@@ -475,7 +633,10 @@ function BudgetPage() {
                 <FaSuitcase className="text-blue-500 text-sm" />
                 <select
                   value={selectedTripId}
-                  onChange={(e) => setSelectedTripId(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedTripId(e.target.value);
+                    setSearchParams({ tripId: e.target.value });
+                  }}
                   aria-label="Select Trip"
                   className="bg-transparent text-xs sm:text-sm font-bold text-slate-700 outline-none cursor-pointer pr-2"
                 >
@@ -549,170 +710,241 @@ function BudgetPage() {
         </div>
 
         {/* =================================================================== */}
-        {/* WHO OWES WHOM & GROUP EXPENSE SETTLEMENT */}
+        {/* FAMILY EXPENSE SPLIT & MEMBER BALANCES */}
         {/* =================================================================== */}
         {expenses.length > 0 && (
-          <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl space-y-6">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-100 shadow-sm space-y-6">
+            {/* Header & Quick Action Buttons */}
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-4 border-b border-gray-100">
               <div>
-                <span className="text-[10px] font-extrabold uppercase tracking-widest bg-blue-500/30 text-blue-300 border border-blue-400/30 px-3 py-1 rounded-full">
-                  Splitwise for {selectedTrip?.destination || "Active Trip"}
+                <span className="text-[10px] font-extrabold uppercase tracking-widest bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full">
+                  ✨ Family Group Split &amp; Balances
                 </span>
-                <h2 className="text-xl sm:text-2xl font-bold text-white mt-2 flex items-center gap-2">
-                  <FaExchangeAlt className="text-blue-400 text-base" /> Who Owes Whom (Group Split)
+                <h2 className="text-xl sm:text-2xl font-black text-slate-800 mt-2 flex items-center gap-2">
+                  <FaUsers className="text-emerald-600" /> Member Balances &amp; Fair Share
                 </h2>
-              </div>
-              <div className="text-right">
-                <span className="text-xs text-slate-300">
-                  Fair Share ({activeMembersList.length} Members):
-                </span>
-                <p className="text-lg font-black text-emerald-400">
-                  ₹{Math.round(totalSpent / (activeMembersList.length || 1)).toLocaleString()} / member
+                <p className="text-xs text-slate-500 mt-1">
+                  Individual payments, fair contribution calculation, and net balances for {selectedTrip?.destination || "Active Trip"}.
                 </p>
               </div>
+
+              {/* Share & Copy Buttons */}
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  onClick={handleShareWhatsAppSplit}
+                  className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black shadow-md shadow-emerald-600/20 transition flex items-center gap-2"
+                  title="Share breakdown on WhatsApp"
+                >
+                  <FaWhatsapp className="text-base" /> Share on WhatsApp
+                </button>
+                <button
+                  onClick={handleCopySplitSummary}
+                  className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5"
+                  title="Copy formatted summary"
+                >
+                  <FaCopy /> Copy Summary
+                </button>
+              </div>
             </div>
 
-            {/* Perspective Switcher */}
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-white/10 p-3 rounded-2xl border border-white/10 backdrop-blur-sm">
-              <div className="flex items-center gap-2">
-                <FaUserFriends className="text-blue-300" />
-                <span className="text-xs font-bold text-blue-200">Trip Members:</span>
-                <span className="text-[11px] text-slate-300 hidden sm:inline">
-                  Click a member to simulate their exact screen &amp; UPI actions
+            {/* Quick Metrics Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 bg-slate-50 rounded-2xl border border-slate-100">
+              <div>
+                <span className="text-[11px] font-bold text-slate-400 uppercase block">Total Trip Spent</span>
+                <span className="text-xl font-black text-slate-800">₹{totalSpent.toLocaleString()}</span>
+              </div>
+              <div>
+                <span className="text-[11px] font-bold text-slate-400 uppercase block">Equal Fair Share / Person</span>
+                <span className="text-xl font-black text-blue-600">
+                  ₹{Math.round(totalSpent / (activeMembersList.length || 1)).toLocaleString()}
                 </span>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {activeMembersList.map((m, idx) => (
-                  <button
-                    key={`${m}-${idx}`}
-                    onClick={() => {
-                      setActiveViewingUser(m);
-                      toast(`Switched perspective to ${m}`, { icon: "👤" });
-                    }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
-                      activeViewingUser === m
-                        ? "bg-white text-slate-900 shadow-md font-black ring-2 ring-blue-400"
-                        : "bg-white/10 text-white hover:bg-white/20"
-                    }`}
-                  >
-                    <span>👤</span>
-                    <span>{m}</span>
-                  </button>
-                ))}
+              <div>
+                <span className="text-[11px] font-bold text-slate-400 uppercase block">Family Members Count</span>
+                <span className="text-xl font-black text-slate-800">{activeMembersList.length} Members</span>
               </div>
             </div>
 
-            {debts.length === 0 ? (
-              <div className="p-6 rounded-2xl bg-white/5 border border-white/10 text-center">
-                <p className="text-emerald-400 font-bold text-base">🎉 All settled up! No one owes anything.</p>
-                <p className="text-slate-400 text-xs mt-1">Every member's expense share is balanced.</p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {debts.map((debt, index) => {
-                  const isYouOwing = checkIsYou(debt.from);
-                  const isOwedToYou = checkIsYou(debt.to);
-                  const key = `${debt.from}->${debt.to}`;
-                  const settlementState = settlementStatuses[key];
-                  const isVerified = settlementState?.status === "VERIFIED";
+            {/* Member Cards Breakdown */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {memberBalances.map((mb, idx) => {
+                const isCurrent = mb.name.toLowerCase() === currentUserName.toLowerCase();
+                const getsBack = mb.status === "GETS_BACK";
+                const owes = mb.status === "OWES";
 
-                  return (
-                    <div
-                      key={index}
-                      className={`p-5 rounded-2xl border transition shadow-sm flex flex-col justify-between space-y-4 ${
-                        isVerified
-                          ? "bg-emerald-900/30 border-emerald-500/40"
-                          : isYouOwing
-                          ? "bg-rose-500/10 border-rose-500/40 hover:border-rose-400/60"
-                          : isOwedToYou
-                          ? "bg-emerald-500/10 border-emerald-500/40 hover:border-emerald-400/60"
-                          : "bg-white/5 border-white/10"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          {isVerified ? (
-                            <span className="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1 w-max">
-                              <FaCheckCircle /> Settled &amp; Verified
+                return (
+                  <div
+                    key={`${mb.name}-${idx}`}
+                    className={`p-5 rounded-2xl border transition shadow-sm flex flex-col justify-between space-y-4 ${
+                      getsBack
+                        ? "bg-emerald-50/40 border-emerald-200/70"
+                        : owes
+                        ? "bg-rose-50/40 border-rose-200/70"
+                        : "bg-slate-50/60 border-slate-200/60"
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-slate-800 to-slate-700 text-white font-bold flex items-center justify-center text-sm shadow-sm">
+                            {mb.name.charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <h4 className="font-bold text-slate-800 text-sm flex items-center gap-1.5">
+                              {mb.name} {isCurrent && <span className="text-[10px] font-bold px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded-md">You</span>}
+                            </h4>
+                            <span className="text-[11px] text-slate-400">
+                              Paid {mb.paidPercent}% of total
                             </span>
-                          ) : isYouOwing ? (
-                            <span className="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">
-                              ⚠️ You Need to Pay
-                            </span>
-                          ) : isOwedToYou ? (
-                            <span className="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                              💰 You Will Receive
-                            </span>
-                          ) : (
-                            <span className="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-slate-500/20 text-slate-300 border border-slate-500/30">
-                              👥 Member Split
-                            </span>
-                          )}
-
-                          <p className="text-sm text-slate-200 font-medium mt-2">
-                            {isYouOwing ? (
-                              <>
-                                You owe <strong className="text-white font-bold">{debt.to}</strong>
-                              </>
-                            ) : isOwedToYou ? (
-                              <>
-                                <strong className="text-white font-bold">{debt.from}</strong> owes you
-                              </>
-                            ) : (
-                              <>
-                                <strong className="text-white font-bold">{debt.from}</strong> owes{" "}
-                                <strong className="text-white font-bold">{debt.to}</strong>
-                              </>
-                            )}
-                          </p>
+                          </div>
                         </div>
 
-                        <p
-                          className={`text-2xl font-black ${
-                            isVerified
-                              ? "text-emerald-400 line-through opacity-70"
-                              : isYouOwing
-                              ? "text-rose-400"
-                              : isOwedToYou
-                              ? "text-emerald-400"
-                              : "text-slate-200"
-                          }`}
-                        >
-                          ₹{debt.amount.toLocaleString()}
-                        </p>
+                        {/* Status Tag */}
+                        {getsBack ? (
+                          <span className="text-[11px] font-black px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-800 flex items-center gap-1">
+                            +₹{mb.net.toLocaleString()} Gets Back
+                          </span>
+                        ) : owes ? (
+                          <span className="text-[11px] font-black px-2.5 py-1 rounded-xl bg-rose-100 text-rose-800 flex items-center gap-1">
+                            -₹{Math.abs(mb.net).toLocaleString()} Owes
+                          </span>
+                        ) : (
+                          <span className="text-[11px] font-black px-2.5 py-1 rounded-xl bg-slate-200 text-slate-700">
+                            Settled ✓
+                          </span>
+                        )}
                       </div>
 
-                      {/* Action Bar */}
-                      <div className="pt-2 border-t border-white/10 flex justify-between items-center gap-2">
-                        <span className="text-[11px] text-slate-400">
-                          {isVerified
-                            ? "Payment confirmed"
-                            : isYouOwing
-                            ? `Scan ${debt.to}'s UPI QR`
-                            : `Awaiting UPI from ${debt.from}`}
-                        </span>
-
-                        <button
-                          onClick={() => {
-                            setActiveSettlement(debt);
-                            setIsSettleModalOpen(true);
-                          }}
-                          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm ${
-                            isYouOwing
-                              ? "bg-rose-600 hover:bg-rose-700 text-white"
-                              : isOwedToYou
-                              ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                              : "bg-white/10 hover:bg-white/20 text-white"
-                          }`}
-                        >
-                          <FaQrcode /> Settle Up
-                        </button>
+                      {/* Contribution Numbers */}
+                      <div className="grid grid-cols-2 gap-2 mt-4 pt-3 border-t border-slate-200/60 text-xs">
+                        <div>
+                          <span className="text-slate-400 block font-medium">Total Paid:</span>
+                          <strong className="text-slate-800 text-sm font-black">₹{mb.paid.toLocaleString()}</strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-400 block font-medium">Fair Share:</span>
+                          <strong className="text-slate-600 text-sm font-black">₹{mb.fairShare.toLocaleString()}</strong>
+                        </div>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            )}
+
+                    {/* Visual Progress Ratio */}
+                    <div>
+                      <div className="w-full bg-slate-200/80 rounded-full h-1.5 overflow-hidden">
+                        <div
+                          className={`h-1.5 rounded-full transition-all duration-500 ${
+                            getsBack ? "bg-emerald-500" : owes ? "bg-rose-400" : "bg-slate-400"
+                          }`}
+                          style={{ width: `${Math.min(100, Math.max(8, mb.paidPercent))}%` }}
+                        ></div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Direct 1-to-1 Settlement Recommendations */}
+            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-3">
+              {(() => {
+                const pendingDebts = debts.filter(
+                  (d) => settlementStatuses[`${d.from}->${d.to}`]?.status !== "VERIFIED"
+                );
+                const allCleared = debts.length > 0 && pendingDebts.length === 0;
+
+                return (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-bold text-slate-800 text-sm flex items-center gap-2">
+                        <FaExchangeAlt className="text-blue-600" /> Simplified Settlement Plan
+                      </h4>
+                      <div>
+                        {debts.length === 0 ? (
+                          <span className="text-xs text-slate-400">All members settled</span>
+                        ) : allCleared ? (
+                          <span className="text-xs font-extrabold text-emerald-700 bg-emerald-100 px-3 py-1 rounded-full border border-emerald-200 flex items-center gap-1.5 shadow-xs">
+                            <FaCheckCircle className="text-emerald-600" /> All transfers cleared (0 pending)
+                          </span>
+                        ) : (
+                          <span className="text-xs font-bold text-amber-800 bg-amber-100 px-2.5 py-1 rounded-full border border-amber-200">
+                            {pendingDebts.length} pending transfer{pendingDebts.length === 1 ? "" : "s"}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {debts.length === 0 ? (
+                      <div className="py-4 text-center">
+                        <p className="text-emerald-600 font-bold text-sm">🎉 All members are settled up! No transfers needed.</p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                        {debts.map((debt, index) => {
+                          const isYouOwing = checkIsYou(debt.from);
+                          const isOwedToYou = checkIsYou(debt.to);
+                          const key = `${debt.from}->${debt.to}`;
+                          const settlementState = settlementStatuses[key];
+                          const isVerified = settlementState?.status === "VERIFIED";
+
+                          return (
+                            <div
+                              key={index}
+                              className={`p-3.5 rounded-xl border bg-white flex items-center justify-between gap-3 shadow-sm transition ${
+                                isVerified
+                                  ? "bg-emerald-50/70 border-emerald-300 ring-1 ring-emerald-400/30"
+                                  : "border-slate-200 hover:border-slate-300"
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                                  <span className={isYouOwing ? "text-rose-600 font-black" : ""}>{debt.from}</span>
+                                  <FaArrowRight className="text-[10px] text-slate-400" />
+                                  <span className={isOwedToYou ? "text-emerald-600 font-black" : ""}>{debt.to}</span>
+                                </div>
+                                <span
+                                  className={`text-sm font-black block mt-0.5 ${
+                                    isVerified ? "text-emerald-800 line-through opacity-70" : "text-slate-900"
+                                  }`}
+                                >
+                                  ₹{debt.amount.toLocaleString()}
+                                </span>
+                              </div>
+
+                              <div className="flex items-center gap-1.5">
+                                {isVerified ? (
+                                  <button
+                                    onClick={() => {
+                                      const newStatuses = { ...settlementStatuses };
+                                      delete newStatuses[key];
+                                      updateSettlementStatuses(newStatuses);
+                                      toast("Settlement marked pending again", { icon: "↩️" });
+                                    }}
+                                    className="text-[10px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 px-2.5 py-1.5 rounded-lg flex items-center gap-1 transition cursor-pointer shadow-xs"
+                                    title="Click to unmark and make pending again"
+                                  >
+                                    <FaCheckCircle className="text-emerald-600" /> Cleared ✓
+                                  </button>
+                                ) : (
+                                  <button
+                                    onClick={() => {
+                                      setActiveSettlement(debt);
+                                      setIsSettleModalOpen(true);
+                                    }}
+                                    className="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-sm cursor-pointer"
+                                  >
+                                    <FaQrcode className="text-[10px]" /> Settle
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
+            </div>
           </div>
         )}
 
@@ -753,10 +985,11 @@ function BudgetPage() {
                 ))}
               </select>
 
-              {expenses.length > 0 && (
+              {expenses.length > 0 && isTripOrganizer && (
                 <button
                   onClick={handleClearAllExpenses}
                   className="text-xs font-bold text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 px-3 py-2 rounded-xl transition"
+                  title="Clear all trip expenses (Organizer only)"
                 >
                   Clear All
                 </button>
@@ -778,46 +1011,58 @@ function BudgetPage() {
             </div>
           ) : (
             <div className="divide-y divide-gray-100">
-              {filteredExpenses.map((expense, index) => (
-                <div
-                  key={`${expense.id}-${index}`}
-                  className="py-4 flex items-center justify-between gap-4 hover:bg-slate-50/70 px-3 rounded-2xl transition"
-                >
-                  <div className="flex items-center gap-4">
-                    <div
-                      className="w-12 h-12 rounded-2xl flex items-center justify-center text-white text-lg shadow-sm shrink-0"
-                      style={{ backgroundColor: categoryColors[expense.category] || "#3b82f6" }}
-                    >
-                      {categoryIcons[expense.category] || <FaReceipt />}
-                    </div>
-                    <div>
-                      <h4 className="font-bold text-slate-800 text-base">{expense.title}</h4>
-                      <div className="flex items-center gap-3 text-xs text-gray-400 mt-1">
-                        <span className="font-semibold text-slate-600">{expense.category}</span>
-                        <span>•</span>
-                        <span>{expense.date}</span>
-                        <span>•</span>
-                        <span className="text-blue-600 font-semibold">
-                          Paid by: {expense.paidBy || currentUserName}
-                        </span>
+              {filteredExpenses.map((expense, index) => {
+                const isAllowedToDelete = canDeleteExpense(expense);
+                return (
+                  <div
+                    key={`${expense.id}-${index}`}
+                    className="py-4 flex items-center justify-between gap-4 hover:bg-slate-50/70 px-3 rounded-2xl transition"
+                  >
+                    <div className="flex items-center gap-4">
+                      <div
+                        className="w-12 h-12 rounded-2xl flex items-center justify-center text-white text-lg shadow-sm shrink-0"
+                        style={{ backgroundColor: categoryColors[expense.category] || "#3b82f6" }}
+                      >
+                        {categoryIcons[expense.category] || <FaReceipt />}
+                      </div>
+                      <div>
+                        <h4 className="font-bold text-slate-800 text-base">{expense.title}</h4>
+                        <div className="flex items-center gap-3 text-xs text-gray-400 mt-1">
+                          <span className="font-semibold text-slate-600">{expense.category}</span>
+                          <span>•</span>
+                          <span>{expense.date}</span>
+                          <span>•</span>
+                          <span className="text-blue-600 font-semibold">
+                            Paid by: {expense.paidBy || currentUserName}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="flex items-center gap-4">
-                    <span className="text-lg font-black text-slate-800">
-                      ₹{Number(expense.amount).toLocaleString()}
-                    </span>
-                    <button
-                      onClick={() => handleDeleteExpense(expense.id)}
-                      className="p-2 text-gray-300 hover:text-red-500 rounded-xl hover:bg-red-50 transition"
-                      title="Delete Expense"
-                    >
-                      <FaTrash className="text-sm" />
-                    </button>
+                    <div className="flex items-center gap-4">
+                      <span className="text-lg font-black text-slate-800">
+                        ₹{Number(expense.amount).toLocaleString()}
+                      </span>
+                      {isAllowedToDelete ? (
+                        <button
+                          onClick={() => handleDeleteExpense(expense.id)}
+                          className="p-2 text-gray-300 hover:text-red-500 rounded-xl hover:bg-red-50 transition"
+                          title="Delete Expense (You or Trip Lead)"
+                        >
+                          <FaTrash className="text-sm" />
+                        </button>
+                      ) : (
+                        <span
+                          className="p-2 text-slate-300 cursor-not-allowed"
+                          title={`Added by ${expense.createdByName || expense.paidBy || 'another member'}. Only they or the Trip Lead can delete.`}
+                        >
+                          <FaLock className="text-xs" />
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

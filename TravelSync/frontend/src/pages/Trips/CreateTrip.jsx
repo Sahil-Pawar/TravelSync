@@ -75,7 +75,7 @@ function CreateTrip() {
   const [description, setDescription] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const [budget, setBudget] = useState(45000);
+  const [budget, setBudget] = useState(25000);
 
   // Calculate Duration in Days and Nights
   const durationInfo = useMemo(() => {
@@ -100,7 +100,7 @@ function CreateTrip() {
   const handleSelectPreset = (preset) => {
     setDestination(preset.name);
     setDescription(preset.desc);
-    if (!budget || budget === 45000) {
+    if (preset.budget) {
       setBudget(preset.budget);
     }
   };
@@ -127,7 +127,7 @@ function CreateTrip() {
         description: description.trim() || `Exciting ${selectedVibe} trip to ${destination.trim()}`,
         startDate: startDate || null,
         endDate: endDate || null,
-        budget: Number(budget) || 45000,
+        budget: Number(budget) || 0,
       };
 
       const res = await createTrip(payload);

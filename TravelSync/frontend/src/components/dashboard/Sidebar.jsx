@@ -26,7 +26,7 @@ function Sidebar({ isOpen = false, onClose }) {
     { title: t('nav.budget', 'Budget & Split'), icon: <FaWallet />, path: "/budget" },
     { title: t('nav.checklist', 'Checklist'), icon: <FaTasks />, path: "/checklist" },
     { title: t('nav.memories', 'Memories'), icon: <FaImages />, path: "/memories" },
-    { title: t('nav.tourist_portal', 'Tourist Portal'), icon: <FaTicketAlt />, path: "/tourist" },
+    { title: t('nav.tourist_portal', 'Family Travel Pass'), icon: <FaTicketAlt />, path: "/tourist" },
     { title: t('nav.profile', 'Profile'), icon: <FaUser />, path: "/profile" },
     { title: t('nav.settings', 'Settings'), icon: <FaCog />, path: "/settings" },
   ];
