@@ -58,4 +58,8 @@ public class JWTService {
         return Keys.hmacShaKeyFor(keyBytes);
     }
 
+    public boolean isTokenValid(String token, String email) {
+        return extractUsername(token).equals(email);
+    }
+
 }

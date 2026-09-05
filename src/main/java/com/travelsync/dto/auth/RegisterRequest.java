@@ -19,4 +19,5 @@ public class RegisterRequest {
     @NotBlank(message = "Phone is required")
     private String phone;
 
+    private String role; // "AGENCY" or "TOURIST"
 }

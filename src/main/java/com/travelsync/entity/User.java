@@ -1,5 +1,6 @@
 package com.travelsync.entity;
 
+import java.util.List;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -51,4 +52,7 @@ public class User {
     public void onUpdate() {
         updatedAt = LocalDateTime.now();
     }
+
+    @OneToMany(mappedBy = "organizer", cascade = CascadeType.ALL)
+    private List<Trip> trips;
 }
