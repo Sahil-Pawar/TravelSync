@@ -1,0 +1,4 @@
+[submodule "travelsync-backend/travelsync-backend"]
+	path = travelsync-backend/travelsync-backend
+	url = https://github.com/Sahil-Pawar/TravelSync.git
+	branch = feature/backend-auth
