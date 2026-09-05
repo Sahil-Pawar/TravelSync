@@ -194,8 +194,11 @@ function ItinerarySection({ tripId, tripDetails }) {
     if (!tripId) return;
 
     const token = localStorage.getItem("token");
+    const wsUrl = import.meta.env.VITE_WS_URL 
+      ? (import.meta.env.VITE_WS_URL.startsWith("http") ? import.meta.env.VITE_WS_URL.replace(/^http/, "ws") : import.meta.env.VITE_WS_URL)
+      : "ws://localhost:8080/ws";
     const stompClient = new Client({
-      brokerURL: "ws://localhost:8080/ws",
+      brokerURL: wsUrl,
       connectHeaders: {
         Authorization: token ? `Bearer ${token}` : "",
       },
