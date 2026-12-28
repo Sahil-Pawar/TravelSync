@@ -22,7 +22,9 @@ public class UserService {
     // Register User (Agency or Tourist)
     public AuthResponse register(RegisterRequest request) {
 
-        if (userRepository.existsByEmail(request.getEmail())) {
+        String normalizedEmail = request.getEmail() == null ? "" : request.getEmail().trim().toLowerCase();
+
+        if (userRepository.existsByEmail(normalizedEmail)) {
             return new AuthResponse(false, "Email already registered!");
         }
 
@@ -37,10 +39,10 @@ public class UserService {
         }
 
         User user = User.builder()
-                .fullName(request.getFullName())
-                .email(request.getEmail())
+                .fullName(request.getFullName() == null ? "" : request.getFullName().trim())
+                .email(normalizedEmail)
                 .password(passwordEncoder.encode(request.getPassword()))
-                .phone(request.getPhone())
+                .phone(request.getPhone() == null ? "" : request.getPhone().trim())
                 .role(assignedRole)
                 .build();
 
@@ -61,7 +63,9 @@ public class UserService {
     // Login User
     public AuthResponse login(LoginRequest request) {
 
-        User user = userRepository.findByEmail(request.getEmail())
+        String normalizedEmail = request.getEmail() == null ? "" : request.getEmail().trim().toLowerCase();
+
+        User user = userRepository.findByEmail(normalizedEmail)
                 .orElse(null);
 
         if (user == null) {

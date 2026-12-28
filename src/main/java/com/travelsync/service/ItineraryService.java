@@ -6,6 +6,7 @@ import com.travelsync.entity.ItineraryItem;
 import com.travelsync.entity.Trip;
 import com.travelsync.entity.User;
 import com.travelsync.repository.ItineraryRepository;
+import com.travelsync.repository.TripMemberRepository;
 import com.travelsync.repository.TripRepository;
 import com.travelsync.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -21,9 +22,23 @@ public class ItineraryService {
 
     private final ItineraryRepository itineraryRepository;
     private final TripRepository tripRepository;
+    private final TripMemberRepository tripMemberRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
     private final SimpMessagingTemplate messagingTemplate;
+
+    private void assertTripAccess(Trip trip, User user) {
+        if (trip == null) {
+            throw new RuntimeException("Trip not found");
+        }
+        boolean isOrganizer = trip.getOrganizer() != null
+                && trip.getOrganizer().getEmail() != null
+                && trip.getOrganizer().getEmail().equalsIgnoreCase(user.getEmail());
+        boolean isMember = tripMemberRepository.existsByTripIdAndUserId(trip.getId(), user.getId());
+        if (!isOrganizer && !isMember) {
+            throw new RuntimeException("Unauthorized: You are not a member of this trip");
+        }
+    }
 
     public List<ItineraryResponse> getTripItinerary(Long tripId) {
         return itineraryRepository.findByTripIdOrderByDayNumberAscTimeAsc(tripId)
@@ -46,10 +61,8 @@ public class ItineraryService {
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new RuntimeException("Trip not found"));
 
-        // Validate user is organizer of trip if organizer is set
-        if (trip.getOrganizer() != null && !trip.getOrganizer().getEmail().equals(userEmail)) {
-            throw new RuntimeException("Unauthorized: You do not own this trip");
-        }
+        // Allow organizer OR any joined trip member to add itinerary activities
+        assertTripAccess(trip, user);
 
         ItineraryItem item = ItineraryItem.builder()
                 .trip(trip)
@@ -78,13 +91,14 @@ public class ItineraryService {
     }
 
     public ItineraryResponse updateItineraryItem(Long itemId, ItineraryRequest request, String userEmail) {
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
         ItineraryItem item = itineraryRepository.findById(itemId)
                 .orElseThrow(() -> new RuntimeException("Itinerary item not found"));
 
         Trip trip = item.getTrip();
-        if (trip != null && trip.getOrganizer() != null && !trip.getOrganizer().getEmail().equals(userEmail)) {
-            throw new RuntimeException("Unauthorized: You do not own this trip");
-        }
+        assertTripAccess(trip, user);
 
         if (request.getDayNumber() != null) {
             item.setDayNumber(request.getDayNumber());
@@ -125,15 +139,27 @@ public class ItineraryService {
 
         // Broadcast updated item to all trip members in real-time
         if (item.getTrip() != null) {
-            messagingTemplate.convertAndSend("/topic/trip/" + item.getTrip().getId() + "/itinerary", response);
+            Long tripId = item.getTrip().getId();
+            messagingTemplate.convertAndSend("/topic/trip/" + tripId + "/itinerary", response);
+            notificationService.notifyTripMembers(
+                    tripId,
+                    user.getFullName() + " updated itinerary spot: " + updated.getTitle(),
+                    "ITINERARY",
+                    userEmail
+            );
         }
 
         return response;
     }
 
     public ItineraryResponse toggleItemCompleted(Long itemId, String userEmail) {
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
         ItineraryItem item = itineraryRepository.findById(itemId)
                 .orElseThrow(() -> new RuntimeException("Itinerary item not found"));
+
+        assertTripAccess(item.getTrip(), user);
 
         item.setCompleted(item.getCompleted() == null || !item.getCompleted());
         ItineraryItem updated = itineraryRepository.save(item);
@@ -144,8 +170,7 @@ public class ItineraryService {
             Long tripId = item.getTrip().getId();
             messagingTemplate.convertAndSend("/topic/trip/" + tripId + "/itinerary", response);
 
-            User user = userRepository.findByEmail(userEmail).orElse(null);
-            String actorName = user != null ? user.getFullName() : "Trip Member";
+            String actorName = user.getFullName() != null ? user.getFullName() : "Trip Member";
             String statusText = Boolean.TRUE.equals(item.getCompleted()) ? "Visited & Completed ✅" : "Pending ⏳";
             notificationService.notifyTripMembers(
                 tripId,
@@ -159,21 +184,29 @@ public class ItineraryService {
     }
 
     public void deleteItineraryItem(Long itemId, String userEmail) {
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
         ItineraryItem item = itineraryRepository.findById(itemId)
                 .orElseThrow(() -> new RuntimeException("Itinerary item not found"));
 
         Trip trip = item.getTrip();
-        if (trip != null && trip.getOrganizer() != null && !trip.getOrganizer().getEmail().equals(userEmail)) {
-            throw new RuntimeException("Unauthorized: You do not own this trip");
-        }
+        assertTripAccess(trip, user);
 
         Long tripId = trip != null ? trip.getId() : null;
+        String deletedTitle = item.getTitle();
         itineraryRepository.delete(item);
 
         if (tripId != null) {
             // Broadcast deletion event
             ItineraryResponse deleteEvent = ItineraryResponse.builder().id(itemId).tripId(tripId).title("DELETED").build();
             messagingTemplate.convertAndSend("/topic/trip/" + tripId + "/itinerary", deleteEvent);
+            notificationService.notifyTripMembers(
+                    tripId,
+                    user.getFullName() + " removed itinerary spot: " + deletedTitle,
+                    "ITINERARY",
+                    userEmail
+            );
         }
     }
 

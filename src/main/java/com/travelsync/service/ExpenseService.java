@@ -10,10 +10,13 @@ import com.travelsync.entity.Trip;
 import com.travelsync.entity.User;
 import com.travelsync.repository.ExpenseRepository;
 import com.travelsync.repository.PaymentRecordRepository;
+import com.travelsync.repository.TripMemberRepository;
 import com.travelsync.repository.TripRepository;
 import com.travelsync.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -26,7 +29,28 @@ public class ExpenseService {
     private final PaymentRecordRepository paymentRecordRepository;
     private final UserRepository userRepository;
     private final TripRepository tripRepository;
+    private final TripMemberRepository tripMemberRepository;
     private final NotificationService notificationService;
+
+    private void assertTripMember(Trip trip, User user) {
+        if (trip == null) return;
+        boolean isOrganizer = trip.getOrganizer() != null
+                && trip.getOrganizer().getEmail() != null
+                && trip.getOrganizer().getEmail().equalsIgnoreCase(user.getEmail());
+        boolean isMember = tripMemberRepository.existsByTripIdAndUserId(trip.getId(), user.getId());
+        if (!isOrganizer && !isMember) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not a member of this trip.");
+        }
+    }
+
+    private boolean matchesUserIdentity(String suppliedName, User user) {
+        if (suppliedName == null || suppliedName.trim().isEmpty()) return true;
+        String supplied = suppliedName.trim().toLowerCase();
+        String fullName = user.getFullName() != null ? user.getFullName().trim().toLowerCase() : "";
+        String email = user.getEmail() != null ? user.getEmail().trim().toLowerCase() : "";
+        String emailPrefix = email.contains("@") ? email.substring(0, email.indexOf("@")) : email;
+        return supplied.equals(fullName) || supplied.equals(email) || supplied.equals(emailPrefix);
+    }
 
     public ExpenseResponse addExpense(String email, ExpenseRequest request) {
         User user = userRepository.findByEmail(email)
@@ -96,13 +120,43 @@ public class ExpenseService {
 
         Trip trip = null;
         if (request.getTripId() != null) {
-            trip = tripRepository.findById(request.getTripId()).orElse(null);
+            trip = tripRepository.findById(request.getTripId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Trip not found"));
+            assertTripMember(trip, user);
         }
 
+        String paymentType = request.getPaymentType() != null ? request.getPaymentType().trim().toUpperCase() : "SETTLEMENT";
+
+        // Strictly enforce individual payment ownership:
+        // No member can settle or record a payment on behalf of another member
+        if ("SETTLEMENT".equals(paymentType) && !matchesUserIdentity(request.getPayerName(), user)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You can only settle your own payment. Each member must pay their share individually."
+            );
+        }
+
+        // Prevent duplicate confirmed settlement for the same route key on this trip
+        if (trip != null && "SETTLEMENT".equals(paymentType) && request.getNotes() != null && !request.getNotes().isBlank()) {
+            String noteKey = request.getNotes().trim();
+            boolean alreadySettled = paymentRecordRepository.findByTripIdOrderByPaymentDateDesc(trip.getId())
+                    .stream()
+                    .anyMatch(r -> "SETTLEMENT".equalsIgnoreCase(r.getPaymentType())
+                            && "CONFIRMED".equalsIgnoreCase(r.getStatus())
+                            && noteKey.equalsIgnoreCase(r.getNotes() != null ? r.getNotes().trim() : ""));
+            if (alreadySettled) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "This settlement is already marked as cleared.");
+            }
+        }
+
+        String verifiedPayerName = "SETTLEMENT".equals(paymentType)
+                ? (user.getFullName() != null && !user.getFullName().isBlank() ? user.getFullName() : user.getEmail())
+                : (request.getPayerName() != null && !request.getPayerName().isBlank() ? request.getPayerName() : user.getFullName());
+
         PaymentRecord record = PaymentRecord.builder()
-                .payerName(request.getPayerName())
+                .payerName(verifiedPayerName)
                 .amount(request.getAmount())
-                .paymentType(request.getPaymentType() != null ? request.getPaymentType() : "CLIENT_PACKAGE_PAYMENT")
+                .paymentType(paymentType)
                 .paymentMode(request.getPaymentMode() != null ? request.getPaymentMode() : "UPI")
                 .referenceId(request.getReferenceId())
                 .paymentDate(request.getPaymentDate())
@@ -118,7 +172,7 @@ public class ExpenseService {
         if (trip != null) {
             notificationService.notifyTripMembers(
                     trip.getId(),
-                    "Payment of ₹" + request.getAmount() + " recorded for " + request.getPayerName() + " (" + request.getPaymentMode() + ")",
+                    verifiedPayerName + " settled ₹" + request.getAmount() + " (" + record.getPaymentMode() + ")",
                     "PAYMENT",
                     email
             );
@@ -146,7 +200,19 @@ public class ExpenseService {
 
     public void deletePaymentRecord(Long id, String email) {
         PaymentRecord record = paymentRecordRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Payment record not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment record not found"));
+
+        boolean isOwner = record.getUser() != null
+                && record.getUser().getEmail() != null
+                && record.getUser().getEmail().equalsIgnoreCase(email);
+
+        if (!isOwner) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only the member who made this payment can undo or modify it."
+            );
+        }
+
         paymentRecordRepository.delete(record);
     }
 
@@ -171,6 +237,7 @@ public class ExpenseService {
                 .id(record.getId())
                 .tripId(record.getTrip() != null ? record.getTrip().getId() : null)
                 .payerName(record.getPayerName())
+                .payerEmail(record.getUser() != null ? record.getUser().getEmail() : null)
                 .amount(record.getAmount())
                 .paymentType(record.getPaymentType())
                 .paymentMode(record.getPaymentMode())

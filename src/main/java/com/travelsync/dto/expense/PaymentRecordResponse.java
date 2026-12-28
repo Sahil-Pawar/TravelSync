@@ -14,6 +14,7 @@ public class PaymentRecordResponse {
     private Long id;
     private Long tripId;
     private String payerName;
+    private String payerEmail;
     private Double amount;
     private String paymentType;
     private String paymentMode;
