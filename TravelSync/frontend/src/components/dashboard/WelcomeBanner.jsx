@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { FaPlaneDeparture, FaCalendarAlt, FaPlus } from "react-icons/fa";
+import { FaPlaneDeparture, FaCalendarAlt, FaPlus, FaCompass } from "react-icons/fa";
 
 function WelcomeBanner({ completedCount = 0, upcomingCount = 0 }) {
   return (
@@ -26,16 +26,22 @@ function WelcomeBanner({ completedCount = 0, upcomingCount = 0 }) {
             and preserve travel memories with your companions all in one place.
           </p>
 
-          <div className="flex flex-wrap items-center gap-4 mt-7">
+          <div className="flex flex-wrap items-center gap-3.5 mt-7">
             <Link
               to="/trips/create"
-              className="inline-flex items-center gap-2.5 bg-white text-blue-600 px-7 py-3.5 rounded-xl font-bold hover:bg-blue-50 shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5"
+              className="inline-flex items-center gap-2.5 bg-white text-blue-600 px-6 py-3 rounded-xl font-bold hover:bg-blue-50 shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 text-sm"
             >
               <FaPlus /> Create New Trip
             </Link>
             <Link
+              to="/ai-planner"
+              className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-900 px-5 py-3 rounded-xl font-black shadow-md transition-all transform hover:-translate-y-0.5 text-sm"
+            >
+              <FaCompass /> Smart Planner
+            </Link>
+            <Link
               to="/trips"
-              className="inline-flex items-center gap-2 bg-white/20 hover:bg-white/30 backdrop-blur text-white px-6 py-3.5 rounded-xl font-semibold transition"
+              className="inline-flex items-center gap-2 bg-white/20 hover:bg-white/30 backdrop-blur text-white px-5 py-3 rounded-xl font-semibold transition text-sm"
             >
               Explore Trips
             </Link>

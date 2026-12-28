@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import DashboardLayout from "../../layouts/DashboardLayout";
+import { getDestinationImage } from "../../utils/destinationImages";
 import { getTripById, deleteTrip, updateTrip, getTripMembers, leaveTrip } from "../../api/tripApi";
 import initialMockTrips from "../../data/tripData";
 import toast from "react-hot-toast";
@@ -20,7 +21,6 @@ import {
   FaUserShield,
   FaUser,
   FaShareAlt,
-  FaCar,
   FaCalendarPlus,
   FaClock,
 } from "react-icons/fa";
@@ -292,9 +292,14 @@ function TripDetails() {
   if (loading) {
     return (
       <DashboardLayout>
-        <div className="py-24 text-center">
-          <div className="inline-block w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-gray-500 text-sm mt-3">Loading trip details...</p>
+        <div className="max-w-6xl mx-auto space-y-6 pb-12">
+          <div className="ts-skeleton h-10 w-40 rounded-xl" />
+          <div className="ts-skeleton h-64 sm:h-80 w-full rounded-3xl" />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+            <div className="ts-skeleton h-36 rounded-3xl" />
+            <div className="ts-skeleton h-36 rounded-3xl" />
+            <div className="ts-skeleton h-36 rounded-3xl" />
+          </div>
         </div>
       </DashboardLayout>
     );
@@ -391,11 +396,18 @@ function TripDetails() {
           </div>
         </div>
 
-        {/* Hero Card */}
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-700 via-indigo-600 to-sky-500 text-white p-5 sm:p-8 md:p-12 shadow-lg">
+        {/* Hero Card with Destination Photography */}
+        <div className="relative overflow-hidden rounded-3xl ts-hero-gradient text-white p-6 sm:p-10 md:p-12 shadow-[0_18px_40px_-14px_rgba(23,107,135,0.4)]">
+          <img
+            src={trip.image || getDestinationImage(destination, trip.id)}
+            alt={destination}
+            className="absolute inset-0 w-full h-full object-cover opacity-35 pointer-events-none"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0F2A3B]/92 via-[#176B87]/78 to-[#176B87]/40 pointer-events-none" />
+
           <div className="relative z-10 max-w-3xl">
             <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-              <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-white/20 backdrop-blur-md">
+              <span className="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/18 backdrop-blur-md border border-white/20">
                 {trip.status || "Upcoming"}
               </span>
 
@@ -403,11 +415,11 @@ function TripDetails() {
               {trip.inviteCode && (
                 <button
                   onClick={handleCopyInviteCode}
-                  className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-white/25 hover:bg-white/35 backdrop-blur-md transition cursor-pointer"
+                  className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/20 transition cursor-pointer"
                   title="Click to copy invite code for friends"
                 >
-                  <FaShareAlt className="text-blue-200" />
-                  <span>Invite: <strong className="tracking-wider">{trip.inviteCode}</strong></span>
+                  <FaShareAlt className="text-[#FFD1C2]" />
+                  <span>Invite: <strong className="tracking-wider font-mono">{trip.inviteCode}</strong></span>
                   {copied ? (
                     <span className="text-emerald-300 ml-1">Copied! ✓</span>
                   ) : (
@@ -417,33 +429,33 @@ function TripDetails() {
               )}
             </div>
 
-            <h1 className="text-2xl sm:text-4xl md:text-5xl font-extrabold mt-3 sm:mt-4 tracking-tight">
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold mt-4 tracking-tight">
               {destination}
             </h1>
 
-            <p className="mt-2.5 sm:mt-3 text-blue-100 text-sm sm:text-base leading-relaxed">
+            <p className="mt-3 text-white/85 text-sm sm:text-base leading-relaxed max-w-2xl">
               {trip.description || "Organize schedule, itinerary, expenses, and checklist for your journey."}
             </p>
 
-            <div className="flex flex-wrap items-center gap-2.5 sm:gap-4 mt-6 sm:mt-8 text-xs sm:text-sm">
-              <div className="flex items-center gap-2 bg-black/20 backdrop-blur px-3 sm:px-4 py-2 rounded-xl">
-                <FaCalendarAlt className="text-blue-200" />
-                <span className="font-semibold">{trip.startDate || "Date TBD"} - {trip.endDate || "Date TBD"}</span>
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 mt-6 sm:mt-8 text-xs sm:text-sm">
+              <div className="flex items-center gap-2 bg-black/25 backdrop-blur-md border border-white/15 px-3.5 py-2 rounded-xl">
+                <FaCalendarAlt className="text-[#64B5D0]" />
+                <span className="font-semibold">{trip.startDate || "Date TBD"} – {trip.endDate || "Date TBD"}</span>
               </div>
               {durationText && (
-                <div className="flex items-center gap-2 bg-white/20 backdrop-blur px-3 sm:px-4 py-2 rounded-xl font-bold tracking-wide text-white">
-                  <FaClock className="text-emerald-300 text-xs" />
+                <div className="flex items-center gap-2 bg-white/18 backdrop-blur-md border border-white/15 px-3.5 py-2 rounded-xl font-bold tracking-wide text-white">
+                  <FaClock className="text-[#FFD1C2] text-xs" />
                   <span>{durationText}</span>
                 </div>
               )}
-              <div className="flex items-center gap-2 bg-black/20 backdrop-blur px-3 sm:px-4 py-2 rounded-xl">
-                <FaUsers className="text-blue-200" />
+              <div className="flex items-center gap-2 bg-black/25 backdrop-blur-md border border-white/15 px-3.5 py-2 rounded-xl">
+                <FaUsers className="text-[#64B5D0]" />
                 <span>{members.length > 0 ? members.length : (trip.membersCount || 1)} Members Joined</span>
               </div>
               {isOrganizer && (
                 <button
                   onClick={() => setIsExtendOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-extrabold text-xs transition shadow-md hover:scale-105"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FF8A65] hover:bg-[#F2744D] text-white font-bold text-xs transition shadow-md cursor-pointer"
                   title="Add more days to this trip"
                 >
                   <FaCalendarPlus className="text-sm" /> + Extend Trip
@@ -453,75 +465,63 @@ function TripDetails() {
           </div>
         </div>
 
-        {/* Quick Links to Budget, Checklist, Memories & Family Travel Pass */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
+        {/* Quick Links to Budget, Checklist & Memories */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-5">
           <Link
             to={`/budget?tripId=${trip.id}`}
             className="glass-card p-5 sm:p-6 rounded-3xl group"
           >
-            <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform">
+            <div className="w-11 h-11 rounded-2xl bg-[#E6F2F6] text-[#176B87] flex items-center justify-center text-lg mb-4 group-hover:scale-105 transition-transform">
               <FaWallet />
             </div>
-            <h3 className="font-extrabold text-lg text-slate-800">Trip Expenses</h3>
-            <p className="text-xs text-gray-500 mt-1 font-medium">Manage budget breakdown and split costs</p>
-            <span className="inline-block mt-4 text-xs font-bold text-blue-600 group-hover:translate-x-1 transition-transform">View Budget →</span>
+            <h3 className="font-extrabold text-base text-[#172B3A]">Trip Expenses</h3>
+            <p className="text-xs text-[#5B7083] mt-1">Manage budget breakdown and split costs</p>
+            <span className="inline-block mt-4 text-xs font-bold text-[#176B87] group-hover:translate-x-1 transition-transform">View Budget →</span>
           </Link>
 
           <Link
             to={`/checklist?tripId=${trip.id}`}
             className="glass-card p-5 sm:p-6 rounded-3xl group"
           >
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform">
+            <div className="w-11 h-11 rounded-2xl bg-[#FFF1EC] text-[#D95B34] flex items-center justify-center text-lg mb-4 group-hover:scale-105 transition-transform">
               <FaTasks />
             </div>
-            <h3 className="font-extrabold text-lg text-slate-800">Packing Checklist</h3>
-            <p className="text-xs text-gray-500 mt-1 font-medium">Keep track of documents, clothes & essentials</p>
-            <span className="inline-block mt-4 text-xs font-bold text-blue-600 group-hover:translate-x-1 transition-transform">View Checklist →</span>
+            <h3 className="font-extrabold text-base text-[#172B3A]">Packing Checklist</h3>
+            <p className="text-xs text-[#5B7083] mt-1">Track documents, clothes & essentials</p>
+            <span className="inline-block mt-4 text-xs font-bold text-[#D95B34] group-hover:translate-x-1 transition-transform">View Checklist →</span>
           </Link>
 
           <Link
             to={`/memories?tripId=${trip.id}`}
             className="glass-card p-5 sm:p-6 rounded-3xl group"
           >
-            <div className="w-12 h-12 rounded-2xl bg-purple-500/10 text-purple-600 flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform">
+            <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-lg mb-4 group-hover:scale-105 transition-transform">
               <FaCamera />
             </div>
-            <h3 className="font-extrabold text-lg text-slate-800">Trip Memories</h3>
-            <p className="text-xs text-gray-500 mt-1 font-medium">Upload and organize family photo albums</p>
-            <span className="inline-block mt-4 text-xs font-bold text-blue-600 group-hover:translate-x-1 transition-transform">View Gallery →</span>
-          </Link>
-
-          <Link
-            to={`/tourist?tripId=${trip.id}`}
-            className="glass-card p-5 sm:p-6 rounded-3xl group"
-          >
-            <div className="w-12 h-12 rounded-2xl bg-teal-500/10 text-teal-600 flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform">
-              <FaCar />
-            </div>
-            <h3 className="font-extrabold text-lg text-slate-800">Family Pass</h3>
-            <p className="text-xs text-gray-500 mt-1 font-medium">Transport logistics, driver contacts & pass</p>
-            <span className="inline-block mt-4 text-xs font-bold text-teal-600 group-hover:translate-x-1 transition-transform">Open Pass →</span>
+            <h3 className="font-extrabold text-base text-[#172B3A]">Trip Memories</h3>
+            <p className="text-xs text-[#5B7083] mt-1">Upload and organize family photo albums</p>
+            <span className="inline-block mt-4 text-xs font-bold text-emerald-700 group-hover:translate-x-1 transition-transform">View Gallery →</span>
           </Link>
         </div>
 
         {/* Tabs for Itinerary and Documents */}
-        <div className="flex bg-white/70 backdrop-blur-xl p-1.5 rounded-2xl border border-white/80 shadow-sm mt-6 sm:mt-8 mb-6 overflow-x-auto no-scrollbar gap-1.5">
+        <div className="inline-flex bg-white p-1.5 rounded-2xl border border-slate-200/80 shadow-xs mt-4 mb-4 gap-1">
           <button
             onClick={() => setActiveTab("itinerary")}
-            className={`py-2.5 px-5 sm:px-6 font-bold text-xs sm:text-sm rounded-xl transition-all flex-shrink-0 ${
+            className={`py-2 px-5 font-bold text-xs sm:text-sm rounded-xl transition-all cursor-pointer ${
               activeTab === "itinerary"
-                ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20"
-                : "text-slate-600 hover:text-slate-900 hover:bg-white/80"
+                ? "bg-[#176B87] text-white shadow-sm"
+                : "text-[#5B7083] hover:text-[#172B3A] hover:bg-slate-50"
             }`}
           >
             🗓️ Day-by-Day Itinerary
           </button>
           <button
             onClick={() => setActiveTab("documents")}
-            className={`py-2.5 px-5 sm:px-6 font-bold text-xs sm:text-sm rounded-xl transition-all flex-shrink-0 ${
+            className={`py-2 px-5 font-bold text-xs sm:text-sm rounded-xl transition-all cursor-pointer ${
               activeTab === "documents"
-                ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20"
-                : "text-slate-600 hover:text-slate-900 hover:bg-white/80"
+                ? "bg-[#176B87] text-white shadow-sm"
+                : "text-[#5B7083] hover:text-[#172B3A] hover:bg-slate-50"
             }`}
           >
             📁 Trip Documents
@@ -542,34 +542,34 @@ function TripDetails() {
         {/* Financial Metrics & Trip Companions */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8">
           {/* Budget Overview Card */}
-          <div className="lg:col-span-2 bg-white rounded-3xl p-5 sm:p-8 border border-gray-100 shadow-sm space-y-6">
-            <h2 className="text-xl sm:text-2xl font-bold text-slate-800">
+          <div className="lg:col-span-2 ts-card p-6 sm:p-8 space-y-6">
+            <h2 className="text-xl font-extrabold text-[#172B3A]">
               Budget & Expenditure
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-              <div className="p-4 rounded-2xl bg-slate-50 border border-gray-100">
-                <p className="text-xs font-bold uppercase text-gray-500">Allocated Budget</p>
-                <p className="text-xl sm:text-2xl font-extrabold text-slate-800 mt-1">₹{budget.toLocaleString()}</p>
+              <div className="p-4 rounded-2xl bg-[#F0F7FA] border border-[#64B5D0]/25">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#5B7083]">Allocated Budget</p>
+                <p className="text-xl sm:text-2xl font-extrabold text-[#172B3A] mt-1">₹{budget.toLocaleString()}</p>
               </div>
-              <div className="p-4 rounded-2xl bg-red-50/50 border border-red-100">
-                <p className="text-xs font-bold uppercase text-gray-500">Amount Spent</p>
-                <p className="text-xl sm:text-2xl font-extrabold text-red-600 mt-1">₹{spent.toLocaleString()}</p>
+              <div className="p-4 rounded-2xl bg-[#FFF1EC] border border-[#FF8A65]/25">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#D95B34]">Amount Spent</p>
+                <p className="text-xl sm:text-2xl font-extrabold text-[#D95B34] mt-1">₹{spent.toLocaleString()}</p>
               </div>
-              <div className="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-100">
-                <p className="text-xs font-bold uppercase text-gray-500">Remaining</p>
-                <p className="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1">₹{remaining.toLocaleString()}</p>
+              <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200/70">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Remaining</p>
+                <p className="text-xl sm:text-2xl font-extrabold text-emerald-700 mt-1">₹{remaining.toLocaleString()}</p>
               </div>
             </div>
 
             <div>
-              <div className="flex justify-between text-sm font-medium mb-2">
+              <div className="flex justify-between text-xs font-semibold mb-2 text-[#5B7083]">
                 <span>Budget Consumed</span>
-                <span className="text-blue-600 font-bold">{progress}%</span>
+                <span className="text-[#176B87] font-bold">{progress}%</span>
               </div>
-              <div className="h-3 bg-slate-100 rounded-full overflow-hidden">
+              <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-blue-600 to-cyan-500 rounded-full"
+                  className="h-full bg-gradient-to-r from-[#176B87] to-[#64B5D0] rounded-full ts-progress-bar"
                   style={{ width: `${progress}%` }}
                 />
               </div>
@@ -577,52 +577,54 @@ function TripDetails() {
           </div>
 
           {/* Trip Members / Companions Directory */}
-          <div className="bg-white rounded-3xl p-8 border border-gray-100 shadow-sm flex flex-col justify-between space-y-6">
+          <div className="ts-card p-6 sm:p-7 flex flex-col justify-between space-y-5">
             <div>
               <div className="flex justify-between items-center mb-4">
-                <h2 className="text-xl font-bold text-slate-800">
-                  Companions ({members.length > 0 ? members.length : 1})
+                <h2 className="text-lg font-extrabold text-[#172B3A]">
+                  Family & Group ({members.length > 0 ? members.length : 1})
                 </h2>
                 {trip.inviteCode && (
                   <button
                     onClick={handleCopyInviteCode}
-                    className="text-xs font-bold text-blue-600 hover:text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg transition"
+                    className="text-xs font-bold text-[#176B87] hover:bg-[#E6F2F6] bg-[#F0F7FA] px-3 py-1 rounded-lg transition cursor-pointer"
                   >
                     {copied ? "Copied! ✓" : "+ Invite"}
                   </button>
                 )}
               </div>
 
-              <div className="space-y-3 max-h-56 overflow-y-auto pr-1">
+              <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
                 {members.length === 0 ? (
-                  <div className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 border border-gray-100">
-                    <div className="w-9 h-9 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-sm">
+                  <div className="flex items-center gap-3 p-3 rounded-2xl bg-[#F8FAFC] border border-slate-100">
+                    <div className="w-9 h-9 rounded-xl bg-[#E6F2F6] text-[#176B87] flex items-center justify-center font-bold text-sm">
                       <FaUserShield />
                     </div>
                     <div>
-                      <p className="text-sm font-bold text-slate-800">{trip.organizerName || "Trip Leader"}</p>
-                      <span className="text-[11px] text-blue-600 font-semibold uppercase">Organizer</span>
+                      <p className="text-sm font-bold text-[#172B3A]">{trip.organizerName || "Trip Leader"}</p>
+                      <span className="text-[10px] text-[#176B87] font-bold uppercase tracking-wider">Organizer</span>
                     </div>
                   </div>
                 ) : (
                   members.map((m) => (
                     <div
                       key={m.id}
-                      className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-gray-100"
+                      className="flex items-center justify-between p-3 rounded-2xl bg-[#F8FAFC] border border-slate-100 hover:border-[#64B5D0]/40 transition"
                     >
-                      <div className="flex items-center gap-3">
-                        <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm ${
-                          m.role === "ORGANIZER" ? "bg-blue-100 text-blue-600" : "bg-emerald-100 text-emerald-600"
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 ${
+                          m.role === "ORGANIZER"
+                            ? "bg-[#176B87] text-white"
+                            : "bg-gradient-to-br from-[#64B5D0] to-[#176B87] text-white"
                         }`}>
-                          {m.role === "ORGANIZER" ? <FaUserShield /> : <FaUser />}
+                          {(m.fullName || m.email || "M").charAt(0).toUpperCase()}
                         </div>
-                        <div>
-                          <p className="text-sm font-bold text-slate-800">{m.fullName || "Member"}</p>
-                          <p className="text-[11px] text-gray-400">{m.email}</p>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-[#172B3A] truncate">{m.fullName || "Member"}</p>
+                          <p className="text-[10px] text-[#5B7083] truncate">{m.email}</p>
                         </div>
                       </div>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                        m.role === "ORGANIZER" ? "bg-blue-100 text-blue-700" : "bg-emerald-100 text-emerald-700"
+                      <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full uppercase shrink-0 ${
+                        m.role === "ORGANIZER" ? "bg-[#E6F2F6] text-[#176B87]" : "bg-emerald-50 text-emerald-700"
                       }`}>
                         {m.role}
                       </span>
@@ -632,12 +634,11 @@ function TripDetails() {
               </div>
             </div>
 
-            {/* Invite Tip */}
             {trip.inviteCode && (
-              <div className="bg-indigo-50/60 p-3.5 rounded-2xl border border-indigo-100 text-xs text-indigo-800 space-y-1">
-                <p className="font-bold">Share Invite Code:</p>
-                <p className="font-mono text-indigo-900 font-extrabold text-sm tracking-wider">{trip.inviteCode}</p>
-                <p className="text-[11px] text-indigo-600 mt-1">Friends can enter this code in "Join Trip" to collaborate.</p>
+              <div className="bg-[#F0F7FA] p-3.5 rounded-2xl border border-[#64B5D0]/30 text-xs text-[#172B3A] space-y-1">
+                <p className="font-bold text-[#176B87] text-[11px] uppercase tracking-wider">Share Invite Code</p>
+                <p className="font-mono font-extrabold text-sm tracking-wider">{trip.inviteCode}</p>
+                <p className="text-[11px] text-[#5B7083]">Family members can enter this code in "Join with Code".</p>
               </div>
             )}
           </div>

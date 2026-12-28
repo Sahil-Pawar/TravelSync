@@ -3,6 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import DashboardLayout from "../../layouts/DashboardLayout";
 import { useTranslation } from "react-i18next";
 import { createTrip } from "../../api/tripApi";
+import { getDestinationImage } from "../../utils/destinationImages";
 import {
   FaMapMarkerAlt,
   FaCalendarAlt,
@@ -167,12 +168,18 @@ function CreateTrip() {
         </div>
 
         {/* Header Title */}
-        <div className="bg-gradient-to-r from-blue-700 via-indigo-600 to-cyan-500 rounded-3xl p-8 sm:p-10 text-white shadow-lg relative overflow-hidden">
+        <div className="ts-hero-gradient rounded-3xl p-7 sm:p-10 text-white shadow-[0_18px_40px_-14px_rgba(23,107,135,0.35)] relative overflow-hidden">
+          <img
+            src={getDestinationImage(destination || "valley", 0)}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover opacity-20 mix-blend-luminosity pointer-events-none"
+          />
           <div className="relative z-10 max-w-2xl">
-            <h1 className="text-2xl sm:text-4xl font-black tracking-tight">
-              {t('trips.create_title', 'Plan Your Next Family Adventure ✈️')}
+            <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight">
+              {t('trips.create_title', 'Plan Your Next Family Adventure')}
             </h1>
-            <p className="mt-2 text-blue-100 text-xs sm:text-sm leading-relaxed">
+            <p className="mt-2 text-white/80 text-xs sm:text-sm leading-relaxed">
               {t('trips.create_subtitle', 'Set up your destination, dates, budget, and invite friends and family.')}
             </p>
           </div>
@@ -324,45 +331,60 @@ function CreateTrip() {
             </div>
 
             {/* Submit */}
-            <div className="pt-4 border-t border-gray-100 flex justify-end">
+            <div className="pt-4 border-t border-slate-100 flex justify-end">
               <button
                 type="submit"
                 disabled={loading}
-                className="px-8 py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm shadow-lg shadow-blue-500/25 transition flex items-center gap-2 disabled:opacity-70"
+                className="px-8 py-3.5 rounded-xl bg-[#176B87] hover:bg-[#12566D] text-white font-bold text-sm shadow-md shadow-[#176B87]/25 transition active:scale-[0.98] flex items-center gap-2 disabled:opacity-70 cursor-pointer"
               >
                 {loading && <FaSpinner className="animate-spin" />}
-                {loading ? t('common.saving', "Creating...") : t('trips.create_submit_btn', "Save & Plan Journey 🚀")}
+                {loading ? t('common.saving', "Creating...") : t('trips.create_submit_btn', "Save & Plan Journey")}
               </button>
             </div>
           </form>
 
-          {/* RIGHT: Live Preview */}
-          <div className="lg:col-span-5 space-y-6 sticky top-8">
-            <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl space-y-5 border border-slate-800">
-              <div>
-                <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400 bg-emerald-500/20 px-3 py-1 rounded-full border border-emerald-500/30">
-                  {t('trips.trip_details_title', 'Trip Pass Preview')}
+          {/* RIGHT: Live Visual Preview */}
+          <div className="lg:col-span-5 space-y-6 sticky top-24">
+            <div className="bg-white rounded-3xl overflow-hidden border border-slate-200/80 shadow-lg">
+              <div className="relative h-56 overflow-hidden bg-slate-100">
+                <img
+                  src={getDestinationImage(destination || "valley", 2)}
+                  alt={destination || "Trip preview"}
+                  className="w-full h-full object-cover transition-all duration-500"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#172B3A]/85 via-[#172B3A]/20 to-transparent" />
+                <span className="absolute top-4 left-4 text-[10px] font-bold uppercase tracking-widest text-white bg-[#176B87]/90 backdrop-blur-sm px-3 py-1 rounded-full">
+                  Live Trip Preview
                 </span>
-                <h3 className="text-xl font-black mt-2 text-white">
-                  {destination || "Upcoming Adventure"}
-                </h3>
-                <p className="text-xs text-slate-400 mt-1">
-                  {t('trips.field_category', 'Style')}: {travelVibes.find((v) => v.id === selectedVibe)?.label}
-                </p>
+                <div className="absolute bottom-4 left-5 right-5 text-white">
+                  <h3 className="text-2xl font-extrabold leading-tight">
+                    {destination || "Your Next Destination"}
+                  </h3>
+                  <p className="text-xs text-white/80 mt-1">
+                    {travelVibes.find((v) => v.id === selectedVibe)?.emoji}{" "}
+                    {travelVibes.find((v) => v.id === selectedVibe)?.label}
+                  </p>
+                </div>
               </div>
 
-              <div className="p-4 bg-white/5 rounded-2xl border border-white/10 space-y-2 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-slate-400">{t('dashboard.total_budget', 'Total Budget')}:</span>
-                  <strong className="text-emerald-400 font-bold text-sm">
+              <div className="p-5 space-y-3 text-xs">
+                <div className="flex justify-between items-center py-2 border-b border-slate-100">
+                  <span className="text-[#5B7083] font-medium">{t('dashboard.total_budget', 'Estimated Budget')}</span>
+                  <strong className="text-[#176B87] font-extrabold text-base">
                     ₹{Number(budget).toLocaleString()}
                   </strong>
                 </div>
-                {startDate && endDate && (
-                  <div className="flex justify-between pt-1 border-t border-white/10">
-                    <span className="text-slate-400">{t('common.date', 'Dates')}:</span>
-                    <span className="text-slate-200">
-                      {startDate} → {endDate}
+                <div className="flex justify-between items-center py-2 border-b border-slate-100">
+                  <span className="text-[#5B7083] font-medium">{t('common.date', 'Dates')}</span>
+                  <span className="text-[#172B3A] font-semibold">
+                    {startDate && endDate ? `${startDate} → ${endDate}` : "Select travel dates"}
+                  </span>
+                </div>
+                {durationInfo && durationInfo.isValid && (
+                  <div className="flex justify-between items-center py-1">
+                    <span className="text-[#5B7083] font-medium">Duration</span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#E6F2F6] text-[#176B87] font-bold">
+                      {durationInfo.text}
                     </span>
                   </div>
                 )}

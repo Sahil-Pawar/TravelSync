@@ -42,6 +42,7 @@ import {
 } from "../../api/checklistApi";
 import { getTrips, getTripMembers } from "../../api/tripApi";
 import toast from "react-hot-toast";
+import AIPackingModal from "../../components/checklist/AIPackingModal";
 
 // Category Icons & Colors
 const categoryIcons = {
@@ -159,6 +160,7 @@ function ChecklistPage() {
   // Add Item Modal & Form
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isPresetModalOpen, setIsPresetModalOpen] = useState(false);
+  const [isAIPackModalOpen, setIsAIPackModalOpen] = useState(false);
   const [newItemText, setNewItemText] = useState("");
   const [newItemCategory, setNewItemCategory] = useState("Documents");
   const [newItemAssignee, setNewItemAssignee] = useState("Shared");
@@ -526,6 +528,39 @@ function ChecklistPage() {
     toast.success("Opening WhatsApp share preview! 📲");
   };
 
+  const handleAddAIItems = async (aiItems) => {
+    if (!selectedTripId) {
+      toast.error("Please select a trip first from the dropdown.");
+      return;
+    }
+
+    const toastId = toast.loading(`Adding ${aiItems.length} curated items to checklist...`);
+    try {
+      let currentMeta = { ...itemMeta };
+      for (const itm of aiItems) {
+        const payload = {
+          text: itm.title,
+          category: itm.category || "Clothing",
+          tripId: Number(selectedTripId),
+          completed: false,
+        };
+        const res = await addChecklistItem(payload);
+        if (res.data) {
+          currentMeta[res.data.id] = {
+            assignee: "Shared",
+            priority: itm.priority || "IMPORTANT",
+            bag: itm.bag || "Main Trunk",
+          };
+        }
+      }
+      saveMeta(currentMeta);
+      toast.success(`Added ${aiItems.length} items to your trip! 🎒`, { id: toastId });
+      loadChecklist(selectedTripId);
+    } catch (err) {
+      toast.error("Failed to add items", { id: toastId });
+    }
+  };
+
   return (
     <DashboardLayout>
       <div className="space-y-8 max-w-7xl mx-auto pb-16">
@@ -581,6 +616,16 @@ function ChecklistPage() {
               <FaMagic className="text-amber-300" /> Smart Packs
             </button>
 
+            {/* Smart Pack Button */}
+            <button
+              onClick={() => setIsAIPackModalOpen(true)}
+              className="inline-flex items-center gap-2 bg-[#FF8A65] hover:bg-[#F2744D] text-white px-4 py-2.5 rounded-xl font-bold text-xs shadow-sm shadow-[#FF8A65]/25 transition active:scale-[0.98] cursor-pointer"
+              title="Generate Smart Packing Checklist for Destination"
+            >
+              <FaMagic className="text-white" />
+              <span>Smart Pack</span>
+            </button>
+
             {/* WhatsApp Share Button */}
             <button
               onClick={handleShareWhatsApp}
@@ -593,7 +638,7 @@ function ChecklistPage() {
             {/* Add Custom Item Button */}
             <button
               onClick={() => setIsAddModalOpen(true)}
-              className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4.5 py-2.5 rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition"
+              className="inline-flex items-center gap-2 bg-[#176B87] hover:bg-[#12566D] text-white px-4.5 py-2.5 rounded-xl font-bold text-xs shadow-sm shadow-[#176B87]/20 transition cursor-pointer"
             >
               <FaPlus /> Add Item
             </button>
@@ -615,7 +660,7 @@ function ChecklistPage() {
         {/* =================================================================== */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Main Progress Card (2 Cols) */}
-          <div className="lg:col-span-2 bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-600 rounded-3xl p-6 sm:p-8 text-white shadow-xl flex flex-col justify-between relative overflow-hidden">
+          <div className="lg:col-span-2 ts-hero-gradient rounded-3xl p-6 sm:p-8 text-white shadow-[0_14px_32px_-12px_rgba(23,107,135,0.35)] flex flex-col justify-between relative overflow-hidden">
             <div className="relative z-10">
               <div className="flex justify-between items-start">
                 <div>
@@ -1221,6 +1266,13 @@ function ChecklistPage() {
             </div>
           </div>
         )}
+
+        {/* ── AI SMART PACKING MODAL ── */}
+        <AIPackingModal
+          isOpen={isAIPackModalOpen}
+          onClose={() => setIsAIPackModalOpen(false)}
+          onAddItems={handleAddAIItems}
+        />
       </div>
     </DashboardLayout>
   );

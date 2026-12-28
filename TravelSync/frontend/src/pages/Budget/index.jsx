@@ -36,6 +36,9 @@ import {
   FaCopy,
   FaArrowRight,
   FaUserCheck,
+  FaMagic,
+  FaRobot,
+  FaCompass,
 } from "react-icons/fa";
 import {
   PieChart,
@@ -60,13 +63,13 @@ const categoryIcons = {
 };
 
 const categoryColors = {
-  Flights: "#2563eb",
-  Transport: "#0284c7",
-  Stay: "#06b6d4",
-  Food: "#10b981",
-  Activities: "#f59e0b",
-  Shopping: "#ec4899",
-  Other: "#8b5cf6",
+  Flights: "#176B87",
+  Transport: "#2B8CA8",
+  Stay: "#64B5D0",
+  Food: "#16A34A",
+  Activities: "#FF8A65",
+  Shopping: "#E0643E",
+  Other: "#5B7083",
 };
 
 function BudgetPage() {
@@ -84,6 +87,7 @@ function BudgetPage() {
   const [trips, setTrips] = useState([]);
   const [selectedTripId, setSelectedTripId] = useState("");
   const [realMembers, setRealMembers] = useState([]);
+  const [memberEmailMap, setMemberEmailMap] = useState({});
   const [activeViewingUser, setActiveViewingUser] = useState(currentUserName);
 
   const currentTrip = useMemo(() => {
@@ -178,16 +182,28 @@ function BudgetPage() {
     getTripMembers(selectedTripId)
       .then((res) => {
         if (res.data && Array.isArray(res.data) && res.data.length > 0) {
-          const membersList = Array.from(
-            new Set(res.data.map((m) => m.fullName || m.email?.split("@")[0] || "Member").filter(Boolean))
-          );
+          const emailMap = {};
+          const membersList = [];
+          res.data.forEach((m) => {
+            const name = m.fullName || m.email?.split("@")[0] || "Member";
+            if (!membersList.includes(name)) membersList.push(name);
+            if (m.email) {
+              emailMap[name.trim().toLowerCase()] = m.email.trim().toLowerCase();
+            }
+          });
+          setMemberEmailMap(emailMap);
           setRealMembers(membersList);
-          setActiveViewingUser(membersList[0] || currentUserName);
+          setActiveViewingUser(currentUserName);
         } else {
           const defaultList = [currentUserName];
+          const emailMap = {};
+          if (currentUserEmail) {
+            emailMap[currentUserName.trim().toLowerCase()] = currentUserEmail;
+          }
           if (currentTrip?.organizerName && !defaultList.includes(currentTrip.organizerName)) {
             defaultList.push(currentTrip.organizerName);
           }
+          setMemberEmailMap(emailMap);
           setRealMembers(Array.from(new Set(defaultList)));
           setActiveViewingUser(currentUserName);
         }
@@ -195,22 +211,55 @@ function BudgetPage() {
       .catch((err) => {
         console.warn("Could not fetch real trip members:", err);
         setRealMembers([currentUserName]);
+        setMemberEmailMap(
+          currentUserEmail ? { [currentUserName.trim().toLowerCase()]: currentUserEmail } : {}
+        );
       });
 
     fetchExpenses(selectedTripId);
-  }, [selectedTripId, trips, currentUserName]);
+  }, [selectedTripId, trips, currentUserName, currentUserEmail]);
 
-  // Load settlement verification statuses
-  useEffect(() => {
-    const saved = localStorage.getItem(`travelsync_settlements_${selectedTripId || "global"}`);
-    if (saved) {
-      try {
-        setSettlementStatuses(JSON.parse(saved));
-      } catch (e) {}
-    } else {
+  // Load settlement verification statuses from MySQL backend (single source of truth)
+  const fetchSettlements = useCallback(async (tripId) => {
+    if (!tripId) {
       setSettlementStatuses({});
+      return;
     }
-  }, [selectedTripId]);
+    try {
+      const res = await expenseApi.getPaymentsByTrip(tripId);
+      const next = {};
+      if (Array.isArray(res.data)) {
+        res.data.forEach((rec) => {
+          if (
+            String(rec.paymentType || "").toUpperCase() === "SETTLEMENT" &&
+            String(rec.status || "").toUpperCase() === "CONFIRMED"
+          ) {
+            const rawNote = String(rec.notes || "");
+            const key = rawNote.startsWith("SETTLEMENT|")
+              ? rawNote.slice("SETTLEMENT|".length).trim()
+              : `${rec.payerName}->`;
+            if (key) {
+              next[key] = {
+                status: "VERIFIED",
+                recordId: rec.id,
+                payerName: rec.payerName,
+                payerEmail: rec.payerEmail ? rec.payerEmail.toLowerCase() : "",
+                refId: rec.referenceId || rec.receiptNumber || "",
+                timestamp: rec.createdAt || rec.paymentDate,
+              };
+            }
+          }
+        });
+      }
+      setSettlementStatuses(next);
+    } catch (err) {
+      console.warn("Could not load settlements from backend:", err);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchSettlements(selectedTripId);
+  }, [selectedTripId, fetchSettlements]);
 
   const activeMembersList = realMembers.length > 0 ? realMembers : [currentUserName];
 
@@ -542,36 +591,85 @@ function BudgetPage() {
     toast.success("All expenses cleared! Spent money reset to ₹0.");
   };
 
+  // Strictly match against the CURRENT LOGGED-IN USER (never another member)
   const checkIsYou = (name) => {
     if (!name) return false;
     const n = name.trim().toLowerCase();
-    const cur = (activeViewingUser || currentUserName).trim().toLowerCase();
-    return n === "you" || n === cur || cur.includes(n) || n.includes(cur);
+    const mappedEmail = memberEmailMap[n];
+    if (mappedEmail && currentUserEmail) {
+      return mappedEmail === currentUserEmail;
+    }
+    const loggedName = (currentUserName || "").trim().toLowerCase();
+    const emailPrefix = currentUserEmail && currentUserEmail.includes("@")
+      ? currentUserEmail.split("@")[0]
+      : currentUserEmail;
+    return n === loggedName || (Boolean(emailPrefix) && n === emailPrefix);
   };
 
-  // Settle up submit
-  const handleSettlePayment = () => {
+  // Settle up submit — persisted in MySQL and strictly limited to the logged-in debtor
+  const handleSettlePayment = async () => {
     if (!activeSettlement) return;
+    if (!checkIsYou(activeSettlement.from)) {
+      toast.error(`Only ${activeSettlement.from} can settle their own payment.`);
+      return;
+    }
     const key = `${activeSettlement.from}->${activeSettlement.to}`;
-    const newStatuses = {
-      ...settlementStatuses,
-      [key]: {
-        status: "VERIFIED",
-        refId: paymentRefId.trim() || `UPI-${Math.floor(100000 + Math.random() * 900000)}`,
-        timestamp: Date.now(),
-      },
-    };
-    updateSettlementStatuses(newStatuses);
+    const refId = paymentRefId.trim() || `UPI-${Math.floor(100000 + Math.random() * 900000)}`;
 
-    addNotification({
-      title: "Debt Settled",
-      message: `🎉 ${activeSettlement.from} settled ₹${activeSettlement.amount.toLocaleString()} with ${activeSettlement.to}!`,
-      icon: "✅",
-    });
+    try {
+      await expenseApi.addPaymentRecord({
+        tripId: selectedTripId ? Number(selectedTripId) : null,
+        payerName: currentUserName,
+        amount: Number(activeSettlement.amount),
+        paymentType: "SETTLEMENT",
+        paymentMode: "UPI",
+        referenceId: refId,
+        paymentDate: new Date().toISOString().split("T")[0],
+        notes: `SETTLEMENT|${key}`,
+      });
 
-    setIsSettleModalOpen(false);
-    setPaymentRefId("");
-    toast.success(`Payment of ₹${activeSettlement.amount.toLocaleString()} settled! ✅`);
+      await fetchSettlements(selectedTripId);
+      try {
+        const channel = new BroadcastChannel("travelsync_expenses_channel");
+        channel.postMessage({ type: "SETTLEMENT_STATUS_SYNC", tripId: selectedTripId });
+        channel.close();
+      } catch (e) {}
+
+      addNotification({
+        title: "Debt Settled",
+        message: `${activeSettlement.from} settled ₹${activeSettlement.amount.toLocaleString()} with ${activeSettlement.to}.`,
+        icon: "✅",
+      });
+
+      setIsSettleModalOpen(false);
+      setPaymentRefId("");
+      toast.success(`Your payment of ₹${activeSettlement.amount.toLocaleString()} is settled!`);
+    } catch (err) {
+      console.error("Failed to settle payment:", err);
+      toast.error(
+        err.response?.data?.message || "Could not record your settlement. Please try again."
+      );
+    }
+  };
+
+  const handleUndoSettlement = async (key, debt) => {
+    if (!checkIsYou(debt.from)) {
+      toast.error(`Only ${debt.from} can undo their own settlement.`);
+      return;
+    }
+    const state = settlementStatuses[key];
+    if (!state?.recordId) {
+      toast.error("Settlement record not found.");
+      return;
+    }
+    try {
+      await expenseApi.deletePaymentRecord(state.recordId);
+      await fetchSettlements(selectedTripId);
+      toast("Your settlement was marked pending again.", { icon: "↩️" });
+    } catch (err) {
+      console.error("Failed to undo settlement:", err);
+      toast.error(err.response?.data?.message || "Could not undo this settlement.");
+    }
   };
 
   // Export CSV
@@ -613,24 +711,24 @@ function BudgetPage() {
         {/* =================================================================== */}
         {/* HEADER & TRIP SELECTOR */}
         {/* =================================================================== */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 sm:p-8 rounded-3xl border border-gray-100 shadow-sm">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 ts-card p-6 sm:p-7">
           <div>
-            <span className="text-xs font-black uppercase tracking-wider text-blue-600 bg-blue-50 px-3.5 py-1 rounded-full border border-blue-100">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#176B87] bg-[#E6F2F6] px-3 py-1 rounded-full">
               {t('common.app_tagline', 'Family & Group Expenses')}
             </span>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight mt-2">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#172B3A] tracking-tight mt-2">
               {t('budget.title', 'Budget & Splitwise')}
             </h1>
-            <p className="text-gray-500 text-xs sm:text-sm mt-1">
+            <p className="text-[#5B7083] text-xs sm:text-sm mt-1">
               {t('budget.subtitle', 'Real-time expense tracking, fair group splits, and 1-click UPI settle-up.')}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+          <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
             {/* Trip Selector Dropdown */}
             {trips.length > 0 && (
-              <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 shadow-sm">
-                <FaSuitcase className="text-blue-500 text-sm" />
+              <div className="flex items-center gap-2 bg-[#F8FAFC] border border-slate-200 rounded-xl px-3.5 py-2.5">
+                <FaSuitcase className="text-[#176B87] text-sm" />
                 <select
                   value={selectedTripId}
                   onChange={(e) => {
@@ -638,7 +736,7 @@ function BudgetPage() {
                     setSearchParams({ tripId: e.target.value });
                   }}
                   aria-label="Select Trip"
-                  className="bg-transparent text-xs sm:text-sm font-bold text-slate-700 outline-none cursor-pointer pr-2"
+                  className="bg-transparent text-xs sm:text-sm font-bold text-[#172B3A] outline-none cursor-pointer pr-2"
                 >
                   {trips.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -651,7 +749,7 @@ function BudgetPage() {
 
             <button
               onClick={handleExportCSV}
-              className="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-900 text-white px-4 py-2.5 rounded-xl font-bold text-xs shadow-sm transition"
+              className="inline-flex items-center gap-2 bg-[#172B3A] hover:bg-[#10202C] text-white px-4 py-2.5 rounded-xl font-bold text-xs shadow-sm transition cursor-pointer"
               title="Export CSV"
             >
               <FaFileCsv className="text-emerald-400" /> {t('common.download', 'Export CSV')}
@@ -659,7 +757,7 @@ function BudgetPage() {
 
             <button
               onClick={() => setIsAddModalOpen(true)}
-              className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-md shadow-blue-500/20 transition transform hover:-translate-y-0.5"
+              className="inline-flex items-center gap-2 bg-[#176B87] hover:bg-[#12566D] text-white px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm shadow-sm shadow-[#176B87]/20 transition active:scale-[0.98] cursor-pointer"
             >
               <FaPlus /> {t('budget.add_expense_btn', 'Add Expense')}
             </button>
@@ -669,43 +767,78 @@ function BudgetPage() {
         {/* =================================================================== */}
         {/* FINANCIAL METRICS ROW */}
         {/* =================================================================== */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {/* Total Budget Card */}
-          <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm flex items-center gap-5">
-            <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-2xl shadow-inner">
+          <div className="ts-card p-5 sm:p-6 flex items-center gap-4">
+            <div className="w-13 h-13 rounded-2xl bg-[#E6F2F6] text-[#176B87] flex items-center justify-center text-xl shrink-0">
               <FaWallet />
             </div>
             <div>
-              <p className="text-xs font-bold uppercase text-slate-400 tracking-wider">
+              <p className="text-[11px] font-bold uppercase text-[#5B7083] tracking-wider">
                 {t('budget.total_budget_card', 'Total Allocated Budget')}
               </p>
-              <h2 className="text-2xl font-black text-slate-800 mt-1">₹{totalBudget.toLocaleString()}</h2>
-              <span className="text-xs text-blue-600 font-semibold">{t('common.total', 'Allocated limit')}</span>
+              <h2 className="text-2xl font-extrabold text-[#172B3A] mt-0.5">₹{totalBudget.toLocaleString()}</h2>
+              <span className="text-[11px] text-[#176B87] font-semibold">{t('common.total', 'Allocated limit')}</span>
             </div>
           </div>
 
           {/* Amount Spent Card */}
-          <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm flex items-center gap-5">
-            <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center text-2xl shadow-inner">
+          <div className="ts-card p-5 sm:p-6 flex items-center gap-4">
+            <div className="w-13 h-13 rounded-2xl bg-[#FFF1EC] text-[#D95B34] flex items-center justify-center text-xl shrink-0">
               <FaReceipt />
             </div>
             <div>
-              <p className="text-xs font-bold uppercase text-slate-400 tracking-wider">{t('budget.total_spent_card', 'Total Spent')}</p>
-              <h2 className="text-2xl font-black text-rose-600 mt-1">₹{totalSpent.toLocaleString()}</h2>
-              <span className="text-xs text-rose-500 font-semibold">{progress.toFixed(1)}% {t('dashboard.total_budget', 'of budget')}</span>
+              <p className="text-[11px] font-bold uppercase text-[#5B7083] tracking-wider">{t('budget.total_spent_card', 'Total Spent')}</p>
+              <h2 className="text-2xl font-extrabold text-[#D95B34] mt-0.5">₹{totalSpent.toLocaleString()}</h2>
+              <span className="text-[11px] text-[#D95B34] font-semibold">{progress.toFixed(1)}% {t('dashboard.total_budget', 'of budget')}</span>
             </div>
           </div>
 
           {/* Remaining Balance Card */}
-          <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm flex items-center gap-5">
-            <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-2xl shadow-inner">
+          <div className="ts-card p-5 sm:p-6 flex items-center gap-4">
+            <div className="w-13 h-13 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-xl shrink-0">
               <FaPlane />
             </div>
             <div>
-              <p className="text-xs font-bold uppercase text-slate-400 tracking-wider">{t('budget.remaining_budget_card', 'Remaining Buffer')}</p>
-              <h2 className="text-2xl font-black text-emerald-600 mt-1">₹{remaining.toLocaleString()}</h2>
-              <span className="text-xs text-emerald-600 font-semibold">Safe spending balance</span>
+              <p className="text-[11px] font-bold uppercase text-[#5B7083] tracking-wider">{t('budget.remaining_budget_card', 'Remaining Buffer')}</p>
+              <h2 className="text-2xl font-extrabold text-emerald-700 mt-0.5">₹{remaining.toLocaleString()}</h2>
+              <span className="text-[11px] text-emerald-700 font-semibold">Safe spending balance</span>
             </div>
+          </div>
+        </div>
+
+        {/* =================================================================== */}
+        {/* SMART EXPENSE & RUNWAY ADVISOR */}
+        {/* =================================================================== */}
+        <div className="ts-hero-gradient rounded-3xl p-6 sm:p-7 text-white shadow-[0_14px_32px_-12px_rgba(23,107,135,0.35)] flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+          <div className="space-y-2 max-w-2xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-3 py-1 rounded-full bg-white/15 text-white border border-white/20 text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5">
+                <FaMagic className="text-[#FFD1C2]" />
+                <span>Spend Health: {progress > 85 ? "Over-Pacing" : progress > 65 ? "Moderate Pace" : "Optimized"}</span>
+              </span>
+              <span className="text-xs text-white/75 font-semibold">
+                Trip: {selectedTrip?.destination || "Active Vacation"}
+              </span>
+            </div>
+            <h3 className="text-lg sm:text-xl font-extrabold text-white">
+              {progress > 85
+                ? "Budget is pacing above 85% — consider pausing non-essential spending."
+                : "Your trip spending is healthy. Safe remaining runway: ₹" + remaining.toLocaleString()}
+            </h3>
+            <p className="text-xs sm:text-sm text-white/80 leading-relaxed">
+              Pooling fuel and toll fees into an upfront unified UPI kitty cuts group transaction disputes dramatically.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <a
+              href="/ai-planner"
+              className="px-5 py-3 rounded-xl bg-[#FF8A65] hover:bg-[#F2744D] text-white font-bold text-xs sm:text-sm shadow-md transition flex items-center gap-2"
+            >
+              <FaCompass />
+              <span>AI Trip Planner</span>
+            </a>
           </div>
         </div>
 
@@ -912,28 +1045,39 @@ function BudgetPage() {
 
                               <div className="flex items-center gap-1.5">
                                 {isVerified ? (
-                                  <button
-                                    onClick={() => {
-                                      const newStatuses = { ...settlementStatuses };
-                                      delete newStatuses[key];
-                                      updateSettlementStatuses(newStatuses);
-                                      toast("Settlement marked pending again", { icon: "↩️" });
-                                    }}
-                                    className="text-[10px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 px-2.5 py-1.5 rounded-lg flex items-center gap-1 transition cursor-pointer shadow-xs"
-                                    title="Click to unmark and make pending again"
-                                  >
-                                    <FaCheckCircle className="text-emerald-600" /> Cleared ✓
-                                  </button>
-                                ) : (
+                                  isYouOwing ? (
+                                    <button
+                                      onClick={() => handleUndoSettlement(key, debt)}
+                                      className="text-[10px] font-bold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 px-2.5 py-1.5 rounded-lg flex items-center gap-1 transition cursor-pointer"
+                                      title="Click to undo your own settlement"
+                                    >
+                                      <FaCheckCircle className="text-emerald-600" /> Cleared (Undo)
+                                    </button>
+                                  ) : (
+                                    <span
+                                      className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1.5 rounded-lg flex items-center gap-1"
+                                      title="Settled individually by this member"
+                                    >
+                                      <FaCheckCircle className="text-emerald-600" /> Cleared ✓
+                                    </span>
+                                  )
+                                ) : isYouOwing ? (
                                   <button
                                     onClick={() => {
                                       setActiveSettlement(debt);
                                       setIsSettleModalOpen(true);
                                     }}
-                                    className="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-sm cursor-pointer"
+                                    className="px-3 py-1.5 bg-[#176B87] hover:bg-[#12566D] text-white rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer"
                                   >
-                                    <FaQrcode className="text-[10px]" /> Settle
+                                    <FaQrcode className="text-[10px]" /> Pay My Share
                                   </button>
+                                ) : (
+                                  <span
+                                    className="text-[10px] font-bold text-slate-500 bg-slate-100 border border-slate-200 px-2.5 py-1.5 rounded-lg flex items-center gap-1"
+                                    title={`Only ${debt.from} can settle this payment`}
+                                  >
+                                    <FaLock className="text-[9px] text-slate-400" /> Pending ({debt.from})
+                                  </span>
                                 )}
                               </div>
                             </div>
@@ -1122,7 +1266,7 @@ function BudgetPage() {
         {isAddModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 animate-in fade-in">
             <div className="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl animate-in zoom-in-95 border border-slate-100">
-              <div className="bg-gradient-to-r from-blue-600 to-indigo-600 p-6 text-white">
+              <div className="bg-[#176B87] p-6 text-white">
                 <h3 className="text-xl font-bold">Add Group Expense</h3>
                 <p className="text-blue-100 text-xs mt-1">
                   Split equally among members of {selectedTrip?.destination || "active trip"}.
@@ -1314,18 +1458,24 @@ function BudgetPage() {
                   <button
                     type="button"
                     onClick={() => setIsSettleModalOpen(false)}
-                    className="flex-1 py-3 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 text-xs transition"
+                    className="flex-1 py-3 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 text-xs transition cursor-pointer"
                   >
                     Close
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={handleSettlePayment}
-                    className="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-md transition flex items-center justify-center gap-1.5"
-                  >
-                    <FaCheckCircle /> Mark Settled
-                  </button>
+                  {checkIsYou(activeSettlement.from) ? (
+                    <button
+                      type="button"
+                      onClick={handleSettlePayment}
+                      className="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <FaCheckCircle /> Confirm My Payment
+                    </button>
+                  ) : (
+                    <span className="flex-1 py-3 rounded-xl bg-slate-100 text-slate-500 font-bold text-xs flex items-center justify-center gap-1.5">
+                      <FaLock className="text-[10px]" /> Only {activeSettlement.from}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>

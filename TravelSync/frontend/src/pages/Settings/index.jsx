@@ -100,10 +100,10 @@ function SettingsPage() {
         </div>
 
         {/* Language Selection Card */}
-        <div className="bg-gradient-to-r from-blue-50 via-indigo-50 to-cyan-50 rounded-3xl p-6 sm:p-8 border border-blue-100 shadow-sm space-y-4">
+        <div className="bg-gradient-to-r from-[#F0F7FA] via-white to-[#FFF6F2] rounded-3xl p-6 sm:p-7 border border-[#64B5D0]/30 shadow-xs space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center text-xl shadow-md shadow-blue-500/20">
+              <div className="w-12 h-12 rounded-2xl bg-[#176B87] text-white flex items-center justify-center text-xl shadow-md shadow-[#176B87]/20">
                 <FaGlobe />
               </div>
               <div>
@@ -121,10 +121,10 @@ function SettingsPage() {
               <button
                 type="button"
                 onClick={() => handleLanguageChange("en")}
-                className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+                className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
                   i18n.language === "en"
-                    ? "bg-blue-600 text-white shadow-md shadow-blue-500/25"
-                    : "text-slate-600 hover:text-blue-600 hover:bg-slate-50"
+                    ? "bg-[#176B87] text-white shadow-sm"
+                    : "text-[#5B7083] hover:text-[#176B87] hover:bg-slate-50"
                 }`}
               >
                 {i18n.language === "en" && <FaCheckCircle className="text-xs" />}
@@ -134,10 +134,10 @@ function SettingsPage() {
               <button
                 type="button"
                 onClick={() => handleLanguageChange("mr")}
-                className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+                className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
                   i18n.language === "mr"
-                    ? "bg-gradient-to-r from-amber-600 to-orange-600 text-white shadow-md shadow-orange-500/25"
-                    : "text-slate-600 hover:text-orange-600 hover:bg-slate-50"
+                    ? "bg-[#FF8A65] text-white shadow-sm"
+                    : "text-[#5B7083] hover:text-[#D95B34] hover:bg-slate-50"
                 }`}
               >
                 {i18n.language === "mr" && <FaCheckCircle className="text-xs" />}
@@ -250,7 +250,7 @@ function SettingsPage() {
             <div className="flex justify-end pt-2">
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white px-7 py-3 rounded-xl font-semibold text-sm shadow-md shadow-blue-500/20 transition transform hover:-translate-y-0.5"
+                className="inline-flex items-center gap-2 bg-[#176B87] hover:bg-[#12566D] text-white px-7 py-3 rounded-xl font-bold text-sm shadow-md shadow-[#176B87]/20 transition active:scale-[0.98] cursor-pointer"
               >
                 <FaSave /> {t('settings.save_preferences', 'Save Preferences')}
               </button>

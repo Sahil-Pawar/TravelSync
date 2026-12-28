@@ -9,8 +9,8 @@ function DashboardLayout({ children }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <div className="min-h-screen relative bg-slate-50 text-slate-900 flex">
-      {/* Living Animated Travel Canvas */}
+    <div className="min-h-screen relative bg-[#F8FAFC] text-[#172B3A] flex">
+      {/* Subtle ambient ocean & sky backdrop */}
       <AnimatedTravelBackdrop />
 
       {/* Mobile Backdrop Overlay */}
@@ -18,28 +18,30 @@ function DashboardLayout({ children }) {
         <div
           onClick={() => setMobileMenuOpen(false)}
           aria-label="Close sidebar backdrop"
-          className="fixed inset-0 bg-slate-900/40 backdrop-blur-md z-40 lg:hidden transition-opacity duration-300"
+          className="fixed inset-0 bg-[#172B3A]/40 backdrop-blur-sm z-40 lg:hidden transition-opacity duration-300"
         />
       )}
 
-      {/* Static Fixed Frosted Glass Sidebar Drawer */}
+      {/* Fixed Sidebar Drawer */}
       <Sidebar
         isOpen={mobileMenuOpen}
         onClose={() => setMobileMenuOpen(false)}
       />
 
-      {/* Main Content Area - Permanently offset on desktop for fixed sidebar */}
-      <div className="flex-1 flex flex-col min-w-0 lg:pl-72 p-3.5 sm:p-6 lg:p-8 pb-24 lg:pb-8 relative z-10 transition-all">
-        <Topbar onOpenMobileMenu={() => setMobileMenuOpen(true)} />
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0 lg:pl-72 relative z-10 transition-all">
+        <div className="sticky top-0 z-30 px-3.5 sm:px-6 lg:px-8 pt-3 sm:pt-4">
+          <Topbar onOpenMobileMenu={() => setMobileMenuOpen(true)} />
+        </div>
 
-        <main className="mt-4 sm:mt-6 flex-1">
+        <main className="px-3.5 sm:px-6 lg:px-8 pt-5 sm:pt-6 pb-24 lg:pb-10 flex-1 animate-page-enter">
           {children}
         </main>
       </div>
 
       {/* Mobile Bottom Navigation Bar */}
       <BottomNav />
-      
+
       <Toast />
     </div>
   );

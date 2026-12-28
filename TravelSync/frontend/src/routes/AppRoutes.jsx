@@ -8,8 +8,9 @@ import Login from "../pages/Auth/Login";
 import Register from "../pages/Auth/Register";
 import ForgotPassword from "../pages/Auth/ForgotPassword";
 
-// Dedicated Tourist / Passenger Portal
-import TouristPortal from "../pages/Tourist/TouristPortal";
+// AI Travel Suite
+import AITripPlanner from "../pages/Trips/AITripPlanner";
+import SyncAICopilot from "../components/common/SyncAICopilot";
 
 // Protected Agency Dashboard & Features
 import Dashboard from "../pages/Dashboard";
@@ -34,9 +35,8 @@ function AppRoutes() {
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
 
-        {/* Tourist / Passenger Portal Routes */}
-        <Route path="/tourist" element={<TouristPortal />} />
-        <Route path="/passenger" element={<TouristPortal />} />
+        {/* AI Travel Planner (Public & Protected Access) */}
+        <Route path="/ai-planner" element={<AITripPlanner />} />
 
         {/* Protected Agency Suite Routes */}
         <Route element={<ProtectedRoute />}>
@@ -56,6 +56,9 @@ function AppRoutes() {
         {/* Catch-all fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+
+      {/* ── GLOBAL FLOATING SYNCAI COPILOT ASSISTANT ── */}
+      <SyncAICopilot />
     </BrowserRouter>
   );
 }

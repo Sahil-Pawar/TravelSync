@@ -1,56 +1,47 @@
-import { useState, useEffect } from "react";
-import { FaCompass, FaMapMarkedAlt, FaUsers, FaStar, FaShieldAlt, FaPlane } from "react-icons/fa";
+import { useState, useEffect, useRef } from "react";
+import { FaCompass, FaPlane } from "react-icons/fa";
 import AnimatedTravelBackdrop from "../components/common/AnimatedTravelBackdrop";
+import {
+  TravelBus,
+  AdventureBike,
+  ExpeditionSUV,
+} from "../components/common/TravelVehicles";
 import { useTranslation } from "react-i18next";
 import { FaGlobe } from "react-icons/fa";
-const MAHARASHTRA_DESTINATIONS = [
-  {
-    name: "Lonavala & Sahyadri",
-    marathi: "लोणावळ – सह्याद्री",
-    tagline: "Lush Monsoon Valleys, Tiger's Leap & Waterfalls",
-    badge: "🏔️ Sahyadri Western Ghats",
-    image: "https://images.unsplash.com/photo-1596176530529-78163a4f7af2?w=1400&auto=format&fit=crop&q=85",
-  },
-  {
-    name: "Mahabaleshwar",
-    marathi: "महाबळेश्वर",
-    tagline: "Strawberry Valleys, Arthur's Seat & Venna Lake",
-    badge: "🍓 Hill Queen of Maharashtra",
-    image: "https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?w=1400&auto=format&fit=crop&q=85",
-  },
-  {
-    name: "Alibaug & Konkan",
-    marathi: "अलिबाग – कोकण",
-    tagline: "Golden Sands, Murud Janjira Fort & Coastal Breezes",
-    badge: "🏖️ Konkan Coastline",
-    image: "https://images.unsplash.com/photo-1614082242765-7c98ca0f3df3?w=1400&auto=format&fit=crop&q=85",
-  },
-  {
-    name: "Ellora Caves",
-    marathi: "वेरूळ लेणी",
-    tagline: "Monolithic Kailasa Temple & UNESCO Heritage",
-    badge: "🏛️ Chh. Sambhajinagar Heritage",
-    image: "https://images.unsplash.com/photo-1600100397608-f010f443cf30?w=1400&auto=format&fit=crop&q=85",
-  },
-];
+import { MAHARASHTRA_ROUTES, getDynamicRouteIndex } from "../constants/maharashtraRoutes";
 
 function AuthLayout({ children }) {
-  const [activeSlide, setActiveSlide] = useState(0);
+  // Changes every visit & aligned with daily schedule
+  const [activeSlide, setActiveSlide] = useState(() => getDynamicRouteIndex(MAHARASHTRA_ROUTES.length));
   const { t, i18n } = useTranslation();
+  const desktopVideoRef = useRef(null);
+  const mobileVideoRef = useRef(null);
 
   const toggleLanguage = () => {
-    i18n.changeLanguage(i18n.language === 'en' ? 'mr' : 'en');
+    i18n.changeLanguage(i18n.language === "en" ? "mr" : "en");
   };
 
-  // Auto cycle scenic destinations every 6.5 seconds
+  // Auto-cycle scenic Maharashtra videos every 7.5 seconds
   useEffect(() => {
     const timer = setInterval(() => {
-      setActiveSlide((prev) => (prev + 1) % MAHARASHTRA_DESTINATIONS.length);
-    }, 6500);
+      setActiveSlide((prev) => (prev + 1) % MAHARASHTRA_ROUTES.length);
+    }, 7500);
     return () => clearInterval(timer);
   }, []);
 
-  const current = MAHARASHTRA_DESTINATIONS[activeSlide];
+  // Reload video when destination changes
+  useEffect(() => {
+    if (desktopVideoRef.current) {
+      desktopVideoRef.current.load();
+      desktopVideoRef.current.play().catch(() => {});
+    }
+    if (mobileVideoRef.current) {
+      mobileVideoRef.current.load();
+      mobileVideoRef.current.play().catch(() => {});
+    }
+  }, [activeSlide]);
+
+  const current = MAHARASHTRA_ROUTES[activeSlide];
 
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 relative bg-slate-900 overflow-x-hidden select-none font-sans">
@@ -58,28 +49,23 @@ function AuthLayout({ children }) {
       <AnimatedTravelBackdrop />
 
       {/* ========================================================= */}
-      {/* 📱 MOBILE / TABLET VIEW: Top Cinematic Maharashtra Banner */}
+      {/* 📱 MOBILE / TABLET VIEW: Top Real-World Video Banner      */}
       {/* ========================================================= */}
       <div className="lg:hidden w-full relative z-10 flex flex-col">
         {/* Banner Container */}
-        <div className="relative h-64 sm:h-72 w-full overflow-hidden rounded-b-[36px] shadow-2xl border-b border-white/20 p-5 sm:p-7 flex flex-col justify-between">
-          {/* Background Images with cross-fade */}
-          {MAHARASHTRA_DESTINATIONS.map((dest, idx) => (
-            <div
-              key={dest.name}
-              className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
-                idx === activeSlide ? "opacity-100" : "opacity-0 pointer-events-none"
-              }`}
-            >
-              <img
-                src={dest.image}
-                alt={dest.name}
-                className={`w-full h-full object-cover transform transition-transform duration-[7000ms] ease-out ${
-                  idx === activeSlide ? "scale-110" : "scale-100"
-                }`}
-              />
-            </div>
-          ))}
+        <div className="relative h-64 sm:h-72 w-full overflow-hidden rounded-b-[36px] shadow-2xl border-b border-white/20 p-5 sm:p-7 flex flex-col justify-between bg-black">
+          {/* Real-World Video Footage Stream */}
+          <video
+            ref={mobileVideoRef}
+            key={current.videoUrl}
+            autoPlay
+            loop
+            muted
+            playsInline
+            className="absolute inset-0 w-full h-full object-cover filter brightness-[0.75] contrast-[1.05]"
+          >
+            <source src={current.videoUrl} type="video/webm" />
+          </video>
 
           {/* Scrim Overlay */}
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/50 to-slate-950/40 backdrop-blur-[0.5px]" />
@@ -106,31 +92,21 @@ function AuthLayout({ children }) {
                 className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/40 backdrop-blur-md border border-white/15 text-[11px] text-white font-bold hover:bg-white/20 transition-all"
               >
                 <FaGlobe className="text-amber-300" />
-                <span>{i18n.language === 'en' ? 'मराठी' : 'English'}</span>
+                <span>{i18n.language === "en" ? "मराठी" : "English"}</span>
               </button>
-              {/* Quick Live Pill */}
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/40 backdrop-blur-md border border-white/15 text-[11px] text-emerald-300 font-bold hidden sm:flex">
+
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/40 backdrop-blur-md border border-white/15 text-[11px] text-emerald-300 font-bold">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-                <span>Live Sync</span>
+                <span>Live Feed</span>
               </div>
             </div>
           </div>
 
-          {/* Mobile Destination Switcher Pills */}
-          <div className="relative z-10 overflow-x-auto no-scrollbar flex items-center gap-1.5 py-1">
-            {MAHARASHTRA_DESTINATIONS.map((dest, idx) => (
-              <button
-                key={dest.name}
-                onClick={() => setActiveSlide(idx)}
-                className={`text-[11px] px-3 py-1 rounded-full transition-all font-semibold whitespace-nowrap ${
-                  idx === activeSlide
-                    ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md font-bold scale-105"
-                    : "bg-black/30 backdrop-blur-md text-white/80 hover:text-white border border-white/10"
-                }`}
-              >
-                {dest.badge.split(" ")[0]} {dest.name.split(" ")[0]}
-              </button>
-            ))}
+          {/* Mobile Passive Expedition Pill (No manual buttons) */}
+          <div className="relative z-10 flex items-center gap-2">
+            <span className="text-[10px] font-mono text-cyan-300 bg-cyan-950/80 backdrop-blur-md px-3 py-1 rounded-full border border-cyan-400/30 font-bold">
+              {current.dayLabel} • EXPEDITION 0{activeSlide + 1}
+            </span>
           </div>
 
           {/* Mobile Bottom Banner Text */}
@@ -160,24 +136,19 @@ function AuthLayout({ children }) {
       {/* ========================================================= */}
       {/* 💻 DESKTOP VIEW: Left Cinematic 7-Col Maharashtra Banner */}
       {/* ========================================================= */}
-      <div className="hidden lg:flex lg:col-span-7 relative flex-col justify-between p-10 xl:p-14 overflow-hidden z-10 m-3 rounded-[32px] shadow-2xl border border-white/10">
-        {/* Background Scenic Image with Ken Burns Zoom & Fade */}
-        {MAHARASHTRA_DESTINATIONS.map((dest, idx) => (
-          <div
-            key={dest.name}
-            className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
-              idx === activeSlide ? "opacity-100" : "opacity-0 pointer-events-none"
-            }`}
-          >
-            <img
-              src={dest.image}
-              alt={dest.name}
-              className={`w-full h-full object-cover transform transition-transform duration-[7000ms] ease-out ${
-                idx === activeSlide ? "scale-110" : "scale-100"
-              }`}
-            />
-          </div>
-        ))}
+      <div className="hidden lg:flex lg:col-span-7 relative flex-col justify-between p-10 xl:p-14 overflow-hidden z-10 m-3 rounded-[32px] shadow-2xl border border-white/10 bg-black">
+        {/* Real-World Video Footage Stream */}
+        <video
+          ref={desktopVideoRef}
+          key={current.videoUrl}
+          autoPlay
+          loop
+          muted
+          playsInline
+          className="absolute inset-0 w-full h-full object-cover filter brightness-[0.75] contrast-[1.05] transition-all duration-1000 scale-100"
+        >
+          <source src={current.videoUrl} type="video/webm" />
+        </video>
 
         {/* Gradient Scrim */}
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/45 to-slate-950/30 backdrop-blur-[0.5px]" />
@@ -205,24 +176,13 @@ function AuthLayout({ children }) {
               className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/40 backdrop-blur-md border border-white/15 text-xs text-white font-bold hover:bg-white/20 transition-all shadow-lg"
             >
               <FaGlobe className="text-amber-300" />
-              <span>{i18n.language === 'en' ? 'मराठी' : 'English'}</span>
+              <span>{i18n.language === "en" ? "मराठी" : "English"}</span>
             </button>
 
-            {/* Interactive Maharashtra Destination Switcher */}
-            <div className="flex items-center gap-1.5 bg-black/40 backdrop-blur-md p-1.5 rounded-full border border-white/15">
-              {MAHARASHTRA_DESTINATIONS.map((dest, idx) => (
-                <button
-                  key={dest.name}
-                  onClick={() => setActiveSlide(idx)}
-                  className={`text-xs px-3 py-1 rounded-full transition-all font-semibold ${
-                    idx === activeSlide
-                      ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md font-bold scale-105"
-                      : "text-white/70 hover:text-white hover:bg-white/10"
-                  }`}
-                >
-                  {dest.badge.split(" ")[0]} {dest.name.split(" ")[0]}
-                </button>
-              ))}
+            {/* Passive Live Status Chip (No manual option buttons) */}
+            <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-black/50 backdrop-blur-md border border-white/15 text-xs text-cyan-300 font-mono font-bold shadow-lg">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+              <span>EXPEDITION 0{activeSlide + 1} / 0{MAHARASHTRA_ROUTES.length}</span>
             </div>
           </div>
         </div>
@@ -236,10 +196,10 @@ function AuthLayout({ children }) {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <p className="text-xs font-bold text-white">Pune ➔ Mahabaleshwar Squad Sync</p>
+                <p className="text-xs font-bold text-white">{current.corridorName}</p>
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
               </div>
-              <p className="text-[11px] text-slate-300">Vehicle: Innova Car Rental • Ramesh Driver</p>
+              <p className="text-[11px] text-slate-300">GPS Locked: {current.coords} • Speed: {current.speed}</p>
             </div>
           </div>
 
@@ -249,8 +209,45 @@ function AuthLayout({ children }) {
               <FaPlane />
             </div>
             <div>
-              <p className="text-xs font-bold text-white">Fair Group Expense Splitwise with UPI</p>
-              <p className="text-[11px] text-slate-300">₹6,000 Ghat Toll &amp; Rental split into ₹1,500/share</p>
+              <p className="text-xs font-bold text-white">Daily Featured Route: {current.dayLabel}</p>
+              <p className="text-[11px] text-slate-300">Alt: {current.elevation} • Weather: {current.weather}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Modern High-Tech Expressway Corridor & Telemetry HUD */}
+        <div className="relative z-10 my-4 bg-slate-950/90 backdrop-blur-2xl rounded-3xl p-3.5 sm:p-4 border border-white/15 overflow-hidden shadow-2xl space-y-2.5">
+          <div className="flex items-center justify-between text-[11px] font-mono text-cyan-300 pb-2 border-b border-white/10">
+            <span className="flex items-center gap-2 font-bold tracking-wider uppercase">
+              <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+              <span>{current.corridorName}</span>
+            </span>
+            <span className="text-white/60 font-mono text-[10px]">ALT: {current.elevation} • GPS LOCKED</span>
+          </div>
+
+          {/* Fiber-Optic Highway Surface with Cruising Vehicles */}
+          <div className="relative h-20 w-full overflow-hidden flex items-end rounded-2xl border border-white/10 shadow-lg bg-slate-950">
+            {/* Luminous Center Guidance Track (Cyan) */}
+            <div
+              className="absolute bottom-5 left-0 right-0 h-[2px] bg-cyan-400/80 shadow-[0_0_8px_#38bdf8] animate-road-dash z-10"
+              style={{
+                backgroundImage:
+                  "repeating-linear-gradient(90deg, #38bdf8 0px, #38bdf8 35px, transparent 35px, transparent 70px)",
+                backgroundSize: "70px 100%",
+              }}
+            />
+
+            {/* Cruising Fleet: Sleek Modern Bus, Adventure Bike & Expedition SUV */}
+            <div className="relative w-full h-full flex items-end z-20">
+              <div className="absolute -bottom-0.5 left-2 w-36">
+                <TravelBus lightOn={true} />
+              </div>
+              <div className="absolute bottom-1 left-44 w-18">
+                <AdventureBike lightOn={true} />
+              </div>
+              <div className="absolute -bottom-0.5 right-6 w-32 hidden xl:block">
+                <ExpeditionSUV lightOn={true} />
+              </div>
             </div>
           </div>
         </div>
@@ -266,11 +263,20 @@ function AuthLayout({ children }) {
             </span>
           </div>
           <h2 className="text-3xl xl:text-4xl font-extrabold tracking-tight leading-tight">
-            Explore Maharashtra, <br />
-            <span className="bg-gradient-to-r from-amber-300 via-orange-200 to-amber-100 bg-clip-text text-transparent">
+            {current.name} <br />
+            <span className="bg-gradient-to-r from-amber-300 via-orange-200 to-amber-100 bg-clip-text text-transparent text-xl sm:text-2xl block mt-1">
               {current.tagline}
             </span>
           </h2>
+
+          {/* Auto-cycling Shimmer Progress */}
+          <div className="w-full h-1 bg-white/20 rounded-full overflow-hidden mt-2">
+            <div
+              key={activeSlide}
+              className="h-full bg-gradient-to-r from-cyan-400 via-amber-300 to-emerald-400 animate-shimmer-sweep"
+              style={{ width: "100%" }}
+            />
+          </div>
         </div>
       </div>
 

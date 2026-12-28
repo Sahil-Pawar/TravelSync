@@ -1,13 +1,14 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import DashboardLayout from "../../layouts/DashboardLayout";
 import { useTranslation } from "react-i18next";
 import documentApi from "../../api/documentApi";
 import {
-  FaMapMarkerAlt,
   FaCalendarAlt,
   FaTimes,
   FaSpinner,
-  FaCamera
+  FaCamera,
+  FaMapMarkerAlt,
+  FaImages,
 } from "react-icons/fa";
 import { format } from "date-fns";
 import toast from "react-hot-toast";
@@ -17,16 +18,25 @@ function MemoriesPage() {
   const [memories, setMemories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedPhoto, setSelectedPhoto] = useState(null);
+  const [selectedTripFilter, setSelectedTripFilter] = useState("ALL");
 
   useEffect(() => {
     fetchMemories();
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setSelectedPhoto(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   const fetchMemories = async () => {
     try {
       setLoading(true);
       const response = await documentApi.getAllMemories();
-      setMemories(response.data);
+      setMemories(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
       console.error("Failed to fetch memories", error);
       toast.error("Failed to load global memories");
@@ -35,97 +45,170 @@ function MemoriesPage() {
     }
   };
 
+  const tripCollections = useMemo(() => {
+    const names = Array.from(new Set(memories.map((m) => m.tripName).filter(Boolean)));
+    return ["ALL", ...names];
+  }, [memories]);
+
+  const filteredMemories = useMemo(() => {
+    if (selectedTripFilter === "ALL") return memories;
+    return memories.filter((m) => m.tripName === selectedTripFilter);
+  }, [memories, selectedTripFilter]);
+
   return (
     <DashboardLayout>
-      <div className="max-w-6xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-12">
-        {/* Header Section */}
-        <div className="bg-gradient-to-r from-blue-700 via-indigo-600 to-sky-500 rounded-3xl p-6 sm:p-8 md:p-12 text-white shadow-lg relative overflow-hidden">
-          <div className="relative z-10">
-            <h1 className="text-2xl sm:text-4xl md:text-5xl font-extrabold tracking-tight mb-2 sm:mb-4">
-              {t('memories.title', 'Your Travel Memories')}
-            </h1>
-            <p className="text-blue-100 text-sm sm:text-lg max-w-2xl leading-relaxed">
-              {t('memories.subtitle', 'Preserve high-resolution photos, scenic moments, and shared smiles from your trips.')}
-            </p>
+      <div className="max-w-7xl mx-auto space-y-6 pb-12">
+        {/* Editorial Header */}
+        <div className="relative overflow-hidden ts-hero-gradient rounded-3xl p-7 sm:p-10 text-white shadow-[0_18px_40px_-14px_rgba(23,107,135,0.35)]">
+          <div className="absolute -right-12 -bottom-12 w-72 h-72 rounded-full bg-[#FF8A65]/18 blur-3xl pointer-events-none" />
+          <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-white/90 bg-white/15 border border-white/20 px-3 py-1 rounded-full mb-3">
+                <FaImages className="text-[#FFD1C2]" /> Family Vault
+              </span>
+              <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight">
+                {t("memories.title", "Travel Memories")}
+              </h1>
+              <p className="text-white/80 text-xs sm:text-sm max-w-2xl mt-2 leading-relaxed">
+                {t(
+                  "memories.subtitle",
+                  "Preserve favorite moments, scenic frames, and shared family stories from every trip."
+                )}
+              </p>
+            </div>
+
+            {memories.length > 0 && (
+              <div className="bg-white/15 backdrop-blur-md border border-white/20 px-4 py-2.5 rounded-2xl text-right shrink-0">
+                <p className="text-2xl font-extrabold leading-none">{memories.length}</p>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-white/80 mt-1">
+                  Photos Saved
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
-        {loading ? (
-          <div className="flex justify-center py-20">
-            <FaSpinner className="animate-spin text-4xl text-blue-500" />
+        {/* Destination Collection Filter Chips */}
+        {!loading && tripCollections.length > 1 && (
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+            {tripCollections.map((collection) => {
+              const active = selectedTripFilter === collection;
+              return (
+                <button
+                  key={collection}
+                  onClick={() => setSelectedTripFilter(collection)}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition border cursor-pointer ${
+                    active
+                      ? "bg-[#176B87] text-white border-[#176B87] shadow-sm"
+                      : "bg-white text-[#5B7083] border-slate-200/80 hover:border-[#64B5D0] hover:text-[#176B87]"
+                  }`}
+                >
+                  {collection === "ALL" ? "All Collections" : collection}
+                </button>
+              );
+            })}
           </div>
-        ) : memories.length === 0 ? (
-          <div className="text-center py-20 bg-white rounded-3xl border border-gray-100 shadow-sm">
-            <FaCamera className="text-6xl text-slate-200 mx-auto mb-4" />
-            <h2 className="text-2xl font-bold text-slate-700 mb-2">{t('memories.no_memories_yet', 'No Memories Yet')}</h2>
-            <p className="text-gray-500 text-xs sm:text-sm">
-              Upload photos inside your trips to feature them here in your shared family vault!
+        )}
+
+        {/* Content */}
+        {loading ? (
+          <div className="columns-1 sm:columns-2 lg:columns-3 gap-5 space-y-5">
+            {[260, 190, 290, 210, 270, 220].map((h, i) => (
+              <div
+                key={i}
+                className="ts-skeleton rounded-3xl break-inside-avoid"
+                style={{ height: `${h}px` }}
+              />
+            ))}
+          </div>
+        ) : filteredMemories.length === 0 ? (
+          <div className="ts-card text-center py-20 px-6 space-y-3">
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#E6F2F6] text-[#176B87] flex items-center justify-center text-2xl">
+              <FaCamera />
+            </div>
+            <h2 className="text-xl font-extrabold text-[#172B3A]">
+              {t("memories.no_memories_yet", "No Memories Yet")}
+            </h2>
+            <p className="text-[#5B7083] text-xs sm:text-sm max-w-md mx-auto">
+              Open any trip's Documents tab to upload photos and feature them here in your shared family gallery.
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {memories.map((memory) => (
-              <div
+          /* Pinterest-style Masonry Grid */
+          <div className="columns-1 sm:columns-2 lg:columns-3 gap-5 space-y-5">
+            {filteredMemories.map((memory) => (
+              <article
                 key={memory.id}
-                className="bg-white rounded-3xl overflow-hidden border border-gray-100 shadow-sm hover:shadow-xl hover:border-blue-200 transition-all duration-300 group flex flex-col"
+                onClick={() => setSelectedPhoto(memory)}
+                className="break-inside-avoid group relative bg-white rounded-3xl overflow-hidden border border-slate-200/70 shadow-[0_2px_12px_-4px_rgba(23,43,58,0.06)] hover:shadow-[0_18px_36px_-10px_rgba(23,107,135,0.2)] transition-all duration-300 cursor-pointer"
               >
-                {/* Image */}
-                <div 
-                  className="relative h-64 overflow-hidden cursor-pointer"
-                  onClick={() => setSelectedPhoto(memory)}
-                >
+                <div className="relative overflow-hidden bg-slate-100">
                   <img
                     src={memory.fileUrl}
                     alt={memory.caption}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                    className="w-full h-auto object-cover transition-transform duration-500 group-hover:scale-105"
                     loading="lazy"
                   />
-                  <div className="absolute inset-0 bg-black/20 group-hover:bg-black/40 transition-colors duration-300" />
-                  <span className="absolute top-4 left-4 bg-black/40 backdrop-blur-md text-white text-xs font-semibold px-3 py-1 rounded-full shadow-sm">
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#172B3A]/75 via-transparent to-black/10 opacity-80 group-hover:opacity-100 transition-opacity duration-300" />
+
+                  <span className="absolute top-3.5 left-3.5 bg-white/90 backdrop-blur-md text-[#172B3A] text-[10px] font-bold px-3 py-1 rounded-full shadow-sm inline-flex items-center gap-1">
+                    <FaMapMarkerAlt className="text-[#FF8A65] text-[9px]" />
                     {memory.tripName}
                   </span>
-                </div>
 
-                {/* Details */}
-                <div className="p-6 flex-1 flex flex-col justify-between">
-                  <div>
-                    <h3 className="font-bold text-slate-800 text-lg line-clamp-1 mb-2" title={memory.caption}>
+                  <div className="absolute bottom-3.5 left-4 right-4 text-white">
+                    <h3 className="font-bold text-sm sm:text-base leading-snug line-clamp-2">
                       {memory.caption}
                     </h3>
-                    <div className="flex items-center gap-4 text-xs text-gray-500 font-medium">
-                      <div className="flex items-center gap-1.5">
-                        <FaCalendarAlt className="text-blue-500" />
-                        <span>{format(new Date(memory.uploadedAt), "MMM d, yyyy")}</span>
-                      </div>
-                    </div>
+                    {memory.uploadedAt && (
+                      <p className="flex items-center gap-1.5 text-[11px] text-white/80 mt-1">
+                        <FaCalendarAlt className="text-[10px]" />
+                        {format(new Date(memory.uploadedAt), "MMM d, yyyy")}
+                      </p>
+                    )}
                   </div>
                 </div>
-              </div>
+              </article>
             ))}
           </div>
         )}
 
-        {/* Modal */}
+        {/* Lightbox Modal */}
         {selectedPhoto && (
-          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="relative max-w-4xl max-h-[90vh] bg-white rounded-3xl overflow-hidden shadow-2xl flex flex-col">
+          <div
+            onClick={() => setSelectedPhoto(null)}
+            className="fixed inset-0 z-50 bg-[#0B1C28]/85 backdrop-blur-md flex items-center justify-center p-4 animate-page-enter"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative max-w-4xl w-full max-h-[90vh] bg-white rounded-3xl overflow-hidden shadow-2xl flex flex-col"
+            >
               <button
                 onClick={() => setSelectedPhoto(null)}
-                className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black/80 transition"
+                aria-label="Close photo preview"
+                className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-black/55 hover:bg-black/80 text-white flex items-center justify-center transition cursor-pointer"
               >
                 <FaTimes />
               </button>
-              <div className="overflow-hidden flex-1 flex items-center justify-center bg-black">
+              <div className="overflow-hidden flex-1 flex items-center justify-center bg-[#0B1C28]">
                 <img
                   src={selectedPhoto.fileUrl}
                   alt={selectedPhoto.caption}
-                  className="max-w-full max-h-[75vh] object-contain"
+                  className="max-w-full max-h-[72vh] object-contain"
                 />
               </div>
-              <div className="p-6 bg-white flex justify-between items-center">
+              <div className="p-5 sm:p-6 bg-white flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
                 <div>
-                  <h3 className="font-bold text-slate-900 text-lg">{selectedPhoto.caption}</h3>
-                  <p className="text-xs text-gray-500">{selectedPhoto.tripName}</p>
+                  <h3 className="font-extrabold text-[#172B3A] text-base sm:text-lg">
+                    {selectedPhoto.caption}
+                  </h3>
+                  <p className="text-xs text-[#5B7083] flex items-center gap-2 mt-0.5">
+                    <FaMapMarkerAlt className="text-[#FF8A65] text-[10px]" />
+                    <span>{selectedPhoto.tripName}</span>
+                    {selectedPhoto.uploadedAt && (
+                      <span>• {format(new Date(selectedPhoto.uploadedAt), "MMM d, yyyy")}</span>
+                    )}
+                  </p>
                 </div>
               </div>
             </div>

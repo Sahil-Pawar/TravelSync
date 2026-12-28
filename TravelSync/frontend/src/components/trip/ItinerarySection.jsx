@@ -157,31 +157,33 @@ function ItinerarySection({ tripId, tripDetails }) {
     notes: "",
   });
 
-  const fetchItinerary = async () => {
+  const sortActivities = (list) => {
+    return [...list].sort((a, b) => {
+      const dayDiff = (Number(a.dayNumber) || 1) - (Number(b.dayNumber) || 1);
+      if (dayDiff !== 0) return dayDiff;
+      return String(a.time || "").localeCompare(String(b.time || ""));
+    });
+  };
+
+  const fetchItinerary = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const res = await getTripItinerary(tripId);
-      if (res.data && Array.isArray(res.data) && res.data.length > 0) {
-        setActivities(res.data);
-      } else {
-        const local = localStorage.getItem(`trip_${tripId}_activities`);
-        setActivities(local ? JSON.parse(local) : []);
+      if (Array.isArray(res.data)) {
+        const sorted = sortActivities(res.data);
+        setActivities(sorted);
+        localStorage.setItem(`trip_${tripId}_activities`, JSON.stringify(sorted));
       }
     } catch (err) {
       console.warn("Backend itinerary fetch failed:", err);
-      const local = localStorage.getItem(`trip_${tripId}_activities`);
-      setActivities(local ? JSON.parse(local) : []);
+      if (!silent) {
+        const local = localStorage.getItem(`trip_${tripId}_activities`);
+        setActivities(local ? JSON.parse(local) : []);
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
-
-  // Sync to local storage whenever activities change
-  useEffect(() => {
-    if (activities && activities.length > 0 && tripId) {
-      localStorage.setItem(`trip_${tripId}_activities`, JSON.stringify(activities));
-    }
-  }, [activities, tripId]);
 
   useEffect(() => {
     if (tripId) {
@@ -194,37 +196,45 @@ function ItinerarySection({ tripId, tripDetails }) {
     if (!tripId) return;
 
     const token = localStorage.getItem("token");
-    const wsUrl = import.meta.env.VITE_WS_URL 
-      ? (import.meta.env.VITE_WS_URL.startsWith("http") ? import.meta.env.VITE_WS_URL.replace(/^http/, "ws") : import.meta.env.VITE_WS_URL)
+    const wsUrl = import.meta.env.VITE_WS_URL
+      ? (import.meta.env.VITE_WS_URL.startsWith("http")
+          ? import.meta.env.VITE_WS_URL.replace(/^http/, "ws")
+          : import.meta.env.VITE_WS_URL)
       : "ws://localhost:8080/ws";
+
     const stompClient = new Client({
       brokerURL: wsUrl,
       connectHeaders: {
         Authorization: token ? `Bearer ${token}` : "",
       },
-      reconnectDelay: 5000,
+      reconnectDelay: 3000,
       heartbeatIncoming: 4000,
       heartbeatOutgoing: 4000,
     });
 
     stompClient.onConnect = () => {
+      // Catch up with latest DB state whenever WebSocket connects / reconnects
+      fetchItinerary(true);
+
       stompClient.subscribe(`/topic/trip/${tripId}/itinerary`, (message) => {
         try {
           const item = JSON.parse(message.body);
           if (item.title === "DELETED") {
-            setActivities((prev) => prev.filter((a) => a.id !== item.id));
+            setActivities((prev) => {
+              const next = prev.filter((a) => String(a.id) !== String(item.id));
+              localStorage.setItem(`trip_${tripId}_activities`, JSON.stringify(next));
+              return next;
+            });
           } else {
             setActivities((prev) => {
-              const exists = prev.some((a) => a.id === item.id);
-              if (exists) {
-                return prev.map((a) => (a.id === item.id ? item : a));
-              } else {
-                return [...prev, item];
-              }
+              const exists = prev.some((a) => String(a.id) === String(item.id));
+              const next = exists
+                ? prev.map((a) => (String(a.id) === String(item.id) ? item : a))
+                : [...prev, item];
+              const sorted = sortActivities(next);
+              localStorage.setItem(`trip_${tripId}_activities`, JSON.stringify(sorted));
+              return sorted;
             });
-            if (item.completed) {
-              toast.success(`📍 "${item.title}" was marked as Visited! ✅`, { duration: 3500 });
-            }
           }
         } catch (e) {
           console.error("Error parsing itinerary WebSocket update:", e);
@@ -234,7 +244,15 @@ function ItinerarySection({ tripId, tripDetails }) {
 
     stompClient.activate();
 
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        fetchItinerary(true);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
     return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
       if (stompClient.active) {
         stompClient.deactivate();
       }
@@ -255,28 +273,49 @@ function ItinerarySection({ tripId, tripDetails }) {
   const totalEstimatedCost = activities.reduce((sum, a) => sum + (Number(a.cost) || 0), 0);
 
   const handleToggle = async (item) => {
+    const previous = item.completed;
     const updatedStatus = !item.completed;
     // Optimistic UI update
     setActivities((prev) =>
-      prev.map((a) => (a.id === item.id ? { ...a, completed: updatedStatus } : a))
+      prev.map((a) => (String(a.id) === String(item.id) ? { ...a, completed: updatedStatus } : a))
     );
 
     try {
-      await toggleItineraryItem(item.id);
+      const res = await toggleItineraryItem(item.id);
+      if (res.data) {
+        setActivities((prev) => {
+          const next = prev.map((a) => (String(a.id) === String(item.id) ? res.data : a));
+          localStorage.setItem(`trip_${tripId}_activities`, JSON.stringify(next));
+          return next;
+        });
+      }
     } catch (err) {
-      console.warn("Toggle error on backend, updated locally:", err);
+      console.error("Toggle error on backend:", err);
+      // Revert optimistic toggle if backend failed
+      setActivities((prev) =>
+        prev.map((a) => (String(a.id) === String(item.id) ? { ...a, completed: previous } : a))
+      );
+      toast.error(err.response?.data?.message || "Could not sync status change. Please try again.");
     }
   };
 
   const handleDelete = async (id) => {
     if (!window.confirm("Remove this activity from your itinerary?")) return;
 
-    setActivities((prev) => prev.filter((a) => a.id !== id));
+    const prevSnapshot = activities;
+    setActivities((prev) => prev.filter((a) => String(a.id) !== String(id)));
     try {
       await deleteItineraryItem(id);
-      console.log(`Itinerary activity ${id} deleted from database.`);
+      setActivities((prev) => {
+        const next = prev.filter((a) => String(a.id) !== String(id));
+        localStorage.setItem(`trip_${tripId}_activities`, JSON.stringify(next));
+        return next;
+      });
+      toast.success("Activity removed from itinerary.");
     } catch (err) {
-      console.warn("Delete error on backend, updated locally:", err);
+      console.error("Delete error on backend:", err);
+      setActivities(prevSnapshot);
+      toast.error(err.response?.data?.message || "Could not delete activity. Please try again.");
     }
   };
 
@@ -334,14 +373,31 @@ function ItinerarySection({ tripId, tripDetails }) {
     try {
       if (editingItem) {
         const res = await updateItineraryItem(editingItem.id, payload);
-        const updatedObj = res.data || { ...editingItem, ...payload };
-        setActivities((prev) =>
-          prev.map((a) => (a.id === editingItem.id ? updatedObj : a))
-        );
+        const updatedObj = res.data;
+        if (updatedObj) {
+          setActivities((prev) => {
+            const next = sortActivities(
+              prev.map((a) => (String(a.id) === String(updatedObj.id) ? updatedObj : a))
+            );
+            localStorage.setItem(`trip_${tripId}_activities`, JSON.stringify(next));
+            return next;
+          });
+        }
       } else {
         const res = await addItineraryItem(tripId, payload);
-        const newObj = res.data || { ...payload, id: Date.now() };
-        setActivities((prev) => [...prev, newObj]);
+        const newObj = res.data;
+        if (newObj) {
+          setActivities((prev) => {
+            const exists = prev.some((a) => String(a.id) === String(newObj.id));
+            const next = sortActivities(
+              exists
+                ? prev.map((a) => (String(a.id) === String(newObj.id) ? newObj : a))
+                : [...prev, newObj]
+            );
+            localStorage.setItem(`trip_${tripId}_activities`, JSON.stringify(next));
+            return next;
+          });
+        }
       }
 
       // Auto-bill to Group Expenses & Splitwise if cost > 0
@@ -398,15 +454,11 @@ function ItinerarySection({ tripId, tripDetails }) {
 
       setIsModalOpen(false);
     } catch (err) {
-      console.warn("Backend save error, updating locally:", err);
-      if (editingItem) {
-        setActivities((prev) =>
-          prev.map((a) => (a.id === editingItem.id ? { ...editingItem, ...payload } : a))
-        );
-      } else {
-        setActivities((prev) => [...prev, { ...payload, id: Date.now() }]);
-      }
-      setIsModalOpen(false);
+      console.error("Backend itinerary save error:", err);
+      toast.error(
+        err.response?.data?.message ||
+          "Could not save itinerary change to the server. Changes were not shared."
+      );
     } finally {
       setSubmitting(false);
     }

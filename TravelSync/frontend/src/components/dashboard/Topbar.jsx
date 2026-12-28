@@ -1,27 +1,58 @@
 import { useState, useEffect, useRef } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { FaBell, FaSearch, FaSignOutAlt, FaUser, FaChevronDown, FaUserPlus, FaCheckDouble, FaBars, FaGlobe } from "react-icons/fa";
+import { Link, useNavigate, useLocation } from "react-router-dom";
+import {
+  FaBell,
+  FaSearch,
+  FaSignOutAlt,
+  FaUser,
+  FaChevronDown,
+  FaUserPlus,
+  FaCheckDouble,
+  FaBars,
+  FaGlobe,
+  FaCog,
+} from "react-icons/fa";
 import { useNotifications } from "../../context/NotificationContext";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 
+const ROUTE_META = {
+  "/dashboard": { key: "dashboard.title", title: "Dashboard", sub: "Your trips, budgets & upcoming plans" },
+  "/trips": { key: "trips.explore_title", title: "My Trips", sub: "Manage and collaborate on family journeys" },
+  "/trips/create": { title: "Create a Trip", sub: "Set destination, dates & group budget" },
+  "/my-trips": { title: "My Trips", sub: "Trips you organize or joined" },
+  "/ai-planner": { title: "AI Trip Planner", sub: "Design optimized day-by-day itineraries" },
+  "/journey": { title: "Live Tracking", sub: "Map view, route milestones & safety SOS" },
+  "/budget": { title: "Budget & Expenses", sub: "Track spending & split bills fairly" },
+  "/checklist": { title: "Packing Checklist", sub: "Stay ready with shared family lists" },
+  "/memories": { title: "Travel Memories", sub: "Relive moments from your journeys" },
+  "/profile": { title: "Profile", sub: "Your travel identity & emergency info" },
+  "/settings": { title: "Settings", sub: "Language, currency & account preferences" },
+};
+
 function Topbar({ onOpenMobileMenu }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [userName, setUserName] = useState("User");
   const [userEmail, setUserEmail] = useState("");
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  
+  const [searchValue, setSearchValue] = useState("");
+
   const dropdownRef = useRef(null);
   const notifRef = useRef(null);
 
   const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
   const { t, i18n } = useTranslation();
 
+  const routeInfo = location.pathname.startsWith("/trip/")
+    ? { title: "Trip Details", sub: "Itinerary, budget, documents & companions" }
+    : ROUTE_META[location.pathname] || { title: "TravelSync", sub: "Family travel companion" };
+
   const toggleLanguage = () => {
-    const nextLang = i18n.language === 'en' ? 'mr' : 'en';
+    const nextLang = i18n.language === "en" ? "mr" : "en";
     i18n.changeLanguage(nextLang);
-    toast.success(nextLang === 'mr' ? "भाषा मराठीवर बदलली! 🚩" : "Language switched to English! 🌐");
+    toast.success(nextLang === "mr" ? "भाषा मराठीवर बदलली!" : "Language switched to English!");
   };
 
   useEffect(() => {
@@ -32,7 +63,6 @@ function Topbar({ onOpenMobileMenu }) {
     if (storedEmail) setUserEmail(storedEmail);
   }, []);
 
-  // Close dropdowns when clicking outside
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
@@ -53,68 +83,67 @@ function Topbar({ onOpenMobileMenu }) {
     navigate("/login");
   };
 
-  const handleSwitchAccount = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("userEmail");
-    localStorage.removeItem("userName");
-    navigate("/login");
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    const q = searchValue.trim();
+    if (q) {
+      navigate(`/trips?q=${encodeURIComponent(q)}`);
+    } else {
+      navigate("/trips");
+    }
   };
 
   const handleNotificationClick = (notif) => {
-    if (!notif.read) {
-      markAsRead(notif.id);
-    }
-    if (notif.tripId) {
-      navigate(`/trip/${notif.tripId}`);
-    }
+    if (!notif.read) markAsRead(notif.id);
+    if (notif.tripId) navigate(`/trip/${notif.tripId}`);
     setNotifOpen(false);
   };
 
   return (
-    <header className="relative z-50 bg-white/75 backdrop-blur-xl px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4 flex justify-between items-center gap-4 rounded-3xl border border-white/80 shadow-[0_4px_24px_-2px_rgba(15,23,42,0.05)] transition-all">
-      <div className="flex items-center gap-3">
+    <header className="glass-panel px-4 sm:px-6 py-3 flex justify-between items-center gap-3 rounded-2xl transition-all">
+      <div className="flex items-center gap-3 min-w-0">
         {/* Mobile Menu Button */}
         <button
           onClick={onOpenMobileMenu}
           aria-label="Open navigation menu"
-          className="lg:hidden p-2.5 rounded-2xl bg-white/90 hover:bg-slate-100 text-slate-700 shadow-sm border border-gray-100 transition"
+          className="lg:hidden p-2.5 rounded-xl bg-slate-100 hover:bg-[#E6F2F6] text-[#172B3A] hover:text-[#176B87] transition cursor-pointer shrink-0"
         >
-          <FaBars className="text-base" />
+          <FaBars className="text-sm" />
         </button>
 
-        <div>
-          <h1 className="text-lg sm:text-2xl font-extrabold text-slate-800 leading-tight">
-            {t('dashboard.title', 'Travel Dashboard')}
+        <div className="min-w-0">
+          <h1 className="text-base sm:text-xl font-extrabold text-[#172B3A] leading-tight truncate">
+            {routeInfo.key ? t(routeInfo.key, routeInfo.title) : routeInfo.title}
           </h1>
-          <p className="text-gray-500 text-xs sm:text-sm mt-0.5 hidden xs:block sm:block">
-            {t('dashboard.welcome_user', 'Welcome back')}, <span className="text-blue-600 font-bold capitalize">{userName}</span> 👋
+          <p className="text-[#5B7083] text-[11px] sm:text-xs truncate hidden sm:block">
+            {routeInfo.sub}
           </p>
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-4 w-full sm:w-auto justify-end">
-        {/* Search */}
-        <div className="relative hidden md:block">
-          <FaSearch className="absolute left-4 top-3.5 text-gray-400 text-sm" />
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        {/* Working Global Search */}
+        <form onSubmit={handleSearchSubmit} className="relative hidden md:block">
+          <FaSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none" />
           <input
-            placeholder={t('nav.search_placeholder', "Search trips, itineraries, destinations...")}
-            className="pl-11 pr-4 py-2.5 rounded-2xl bg-white/90 border border-gray-200/80 text-sm focus:ring-2 focus:ring-blue-500 focus:bg-white outline-none w-60 shadow-sm transition"
+            value={searchValue}
+            onChange={(e) => setSearchValue(e.target.value)}
+            placeholder={t("nav.search_placeholder", "Search trips or destinations...")}
+            className="pl-9 pr-4 py-2 rounded-xl bg-[#F8FAFC] hover:bg-white border border-slate-200/80 text-xs text-[#172B3A] placeholder:text-slate-400 focus:ring-2 focus:ring-[#176B87]/25 focus:border-[#176B87] focus:bg-white outline-none w-56 lg:w-64 transition"
           />
-        </div>
+        </form>
 
         {/* Language Switcher Pill */}
         <button
           onClick={toggleLanguage}
           aria-label="Toggle Language"
-          className="relative bg-gradient-to-r from-blue-50 to-indigo-50 hover:from-blue-100 hover:to-indigo-100 p-2 sm:px-3.5 sm:py-2.5 rounded-2xl text-blue-700 border border-blue-200/70 shadow-sm transition flex items-center gap-2"
+          className="bg-[#F0F7FA] hover:bg-[#E6F2F6] px-2.5 sm:px-3 py-2 rounded-xl text-[#176B87] border border-[#64B5D0]/30 transition flex items-center gap-1.5 cursor-pointer"
           title="Switch Language / भाषा बदला"
         >
-          <FaGlobe className="text-sm sm:text-base text-blue-600" />
-          <div className="hidden sm:flex items-center gap-1 text-xs font-black">
-            <span className={i18n.language === 'en' ? 'text-blue-700 font-bold' : 'text-gray-400 font-normal'}>EN</span>
-            <span className="text-gray-300">/</span>
-            <span className={i18n.language === 'mr' ? 'text-blue-700 font-bold' : 'text-gray-400 font-normal'}>मराठी</span>
-          </div>
+          <FaGlobe className="text-xs sm:text-sm" />
+          <span className="hidden sm:inline text-[11px] font-bold">
+            {i18n.language === "en" ? "EN" : "मराठी"}
+          </span>
         </button>
 
         {/* Notifications */}
@@ -122,13 +151,13 @@ function Topbar({ onOpenMobileMenu }) {
           <button
             onClick={() => setNotifOpen((prev) => !prev)}
             aria-label="Notifications"
-            className="relative bg-white/90 p-2 sm:p-3 rounded-2xl hover:bg-blue-50 text-slate-600 hover:text-blue-600 border border-gray-200/70 shadow-sm transition flex items-center justify-center"
+            className="relative bg-white hover:bg-[#F0F7FA] p-2.5 rounded-xl text-[#42596B] hover:text-[#176B87] border border-slate-200/80 transition flex items-center justify-center cursor-pointer"
           >
-            <FaBell className="text-sm sm:text-base" />
+            <FaBell className="text-xs sm:text-sm" />
             {unreadCount > 0 && (
               <span className="absolute -top-1 -right-1 flex h-4 w-4">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-4 w-4 bg-red-500 text-[9px] font-bold text-white items-center justify-center border-2 border-white">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF8A65] opacity-70" />
+                <span className="relative inline-flex rounded-full h-4 w-4 bg-[#FF8A65] text-[9px] font-bold text-white items-center justify-center border-2 border-white">
                   {unreadCount > 9 ? "9+" : unreadCount}
                 </span>
               </span>
@@ -136,39 +165,45 @@ function Topbar({ onOpenMobileMenu }) {
           </button>
 
           {notifOpen && (
-            <div className="absolute right-[-60px] sm:right-0 top-14 w-72 sm:w-80 bg-white/95 backdrop-blur-2xl rounded-3xl shadow-2xl border border-gray-100 z-50 overflow-hidden flex flex-col max-h-[400px] animate-in fade-in zoom-in-95 duration-200">
-              <div className="px-5 py-3.5 border-b border-gray-100 flex justify-between items-center bg-slate-50/80">
-                <p className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">{t('nav.notifications', 'Notifications')}</p>
+            <div className="absolute right-[-48px] sm:right-0 top-12 w-72 sm:w-80 bg-white rounded-2xl shadow-xl border border-slate-200/80 z-50 overflow-hidden flex flex-col max-h-[380px] animate-page-enter">
+              <div className="px-4 py-3 border-b border-slate-100 flex justify-between items-center bg-[#F8FAFC]">
+                <p className="text-[11px] font-bold text-[#172B3A] uppercase tracking-wider">
+                  {t("nav.notifications", "Notifications")}
+                </p>
                 {unreadCount > 0 && (
                   <button
                     onClick={() => {
                       markAllAsRead();
                       setNotifOpen(false);
                     }}
-                    className="text-[10px] font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1"
+                    className="text-[10px] font-bold text-[#176B87] hover:underline flex items-center gap-1 cursor-pointer"
                   >
-                    <FaCheckDouble /> {t('nav.mark_all_read', 'Mark all read')}
+                    <FaCheckDouble /> {t("nav.mark_all_read", "Mark all read")}
                   </button>
                 )}
               </div>
               <div className="overflow-y-auto flex-1 p-2 space-y-1">
                 {notifications.length === 0 ? (
-                  <p className="text-xs text-center text-gray-400 py-8 font-medium">{t('nav.no_notifications', 'No new notifications')}</p>
+                  <p className="text-xs text-center text-slate-400 py-8 font-medium">
+                    {t("nav.no_notifications", "All caught up — no new notifications")}
+                  </p>
                 ) : (
                   notifications.map((notif) => (
                     <div
                       key={notif.id}
                       onClick={() => handleNotificationClick(notif)}
-                      className={`p-3 rounded-2xl cursor-pointer transition ${
-                        notif.read ? "bg-white hover:bg-slate-50" : "bg-blue-50/60 border border-blue-100 hover:bg-blue-50"
+                      className={`p-3 rounded-xl cursor-pointer transition ${
+                        notif.read
+                          ? "bg-white hover:bg-slate-50"
+                          : "bg-[#E6F2F6]/60 border border-[#64B5D0]/30 hover:bg-[#E6F2F6]"
                       }`}
                     >
-                      <p className={`text-xs ${notif.read ? "text-gray-600" : "text-slate-800 font-semibold"}`}>
+                      <p className={`text-xs ${notif.read ? "text-slate-600" : "text-[#172B3A] font-semibold"}`}>
                         {notif.message}
                       </p>
-                      <p className="text-[9px] text-gray-400 mt-1 font-medium">
-                        {new Date(notif.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} 
-                        {" • "} 
+                      <p className="text-[10px] text-slate-400 mt-1">
+                        {new Date(notif.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        {" • "}
                         {new Date(notif.createdAt).toLocaleDateString()}
                       </p>
                     </div>
@@ -183,55 +218,62 @@ function Topbar({ onOpenMobileMenu }) {
         <div className="relative" ref={dropdownRef}>
           <button
             onClick={() => setDropdownOpen((prev) => !prev)}
-            className="flex items-center gap-3 p-1.5 pr-2.5 rounded-2xl bg-white/90 hover:bg-white border border-gray-200/70 shadow-sm transition"
+            className="flex items-center gap-2.5 p-1 pr-2.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-slate-200/80 transition cursor-pointer"
           >
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-cyan-500 flex items-center justify-center text-white font-extrabold text-sm shadow-sm">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#176B87] to-[#64B5D0] flex items-center justify-center text-white font-bold text-xs">
               {userName.charAt(0).toUpperCase()}
             </div>
-            <div className="hidden lg:block text-left">
-              <h4 className="font-bold text-xs text-slate-800 leading-tight capitalize">
-                {userName}
-              </h4>
-              <p className="text-[10px] text-gray-400 truncate max-w-[110px]">
-                {userEmail}
-              </p>
-            </div>
-            <FaChevronDown className={`text-gray-400 text-[10px] ml-1 transition-transform duration-200 ${dropdownOpen ? "rotate-180" : ""}`} />
+            <span className="hidden lg:block font-semibold text-xs text-[#172B3A] max-w-[100px] truncate capitalize">
+              {userName}
+            </span>
+            <FaChevronDown
+              className={`text-slate-400 text-[9px] transition-transform duration-200 ${
+                dropdownOpen ? "rotate-180" : ""
+              }`}
+            />
           </button>
 
-          {/* Dropdown Menu */}
           {dropdownOpen && (
-            <div className="absolute right-0 top-14 w-56 bg-white/95 backdrop-blur-2xl rounded-3xl shadow-2xl border border-gray-100 py-2 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-              <div className="px-5 py-3 border-b border-gray-100">
-                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Signed in as</p>
-                <p className="text-sm font-bold text-slate-800 mt-0.5 truncate capitalize">{userName}</p>
-                <p className="text-[11px] text-gray-400 truncate">{userEmail}</p>
+            <div className="absolute right-0 top-12 w-56 bg-white rounded-2xl shadow-xl border border-slate-200/80 py-1.5 z-50 overflow-hidden animate-page-enter">
+              <div className="px-4 py-2.5 border-b border-slate-100">
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Signed in as</p>
+                <p className="text-sm font-bold text-[#172B3A] mt-0.5 truncate capitalize">{userName}</p>
+                <p className="text-[11px] text-[#5B7083] truncate">{userEmail}</p>
               </div>
 
               <Link
                 to="/profile"
                 onClick={() => setDropdownOpen(false)}
-                className="flex items-center gap-3 px-5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+                className="flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-[#172B3A] hover:bg-[#F0F7FA] transition"
               >
-                <FaUser className="text-gray-400 text-xs" />
-                {t('nav.view_profile', 'View Profile')}
+                <FaUser className="text-slate-400 text-[11px]" />
+                {t("nav.view_profile", "View Profile")}
+              </Link>
+
+              <Link
+                to="/settings"
+                onClick={() => setDropdownOpen(false)}
+                className="flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-[#172B3A] hover:bg-[#F0F7FA] transition"
+              >
+                <FaCog className="text-slate-400 text-[11px]" />
+                {t("nav.settings", "Settings")}
               </Link>
 
               <button
-                onClick={handleSwitchAccount}
-                className="w-full flex items-center gap-3 px-5 py-2.5 text-xs font-semibold text-indigo-600 hover:bg-indigo-50 transition"
+                onClick={handleLogout}
+                className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-[#176B87] hover:bg-[#F0F7FA] transition cursor-pointer"
               >
-                <FaUserPlus className="text-indigo-400 text-xs" />
-                {t('nav.switch_account', 'Switch Account')}
+                <FaUserPlus className="text-[#64B5D0] text-[11px]" />
+                {t("nav.switch_account", "Switch Account")}
               </button>
 
-              <div className="border-t border-gray-100 mt-1 pt-1">
+              <div className="border-t border-slate-100 mt-1 pt-1">
                 <button
                   onClick={handleLogout}
-                  className="w-full flex items-center gap-3 px-5 py-2.5 text-xs font-semibold text-red-600 hover:bg-red-50 transition"
+                  className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
                 >
-                  <FaSignOutAlt className="text-red-400 text-xs" />
-                  {t('nav.sign_out', 'Log Out')}
+                  <FaSignOutAlt className="text-rose-400 text-[11px]" />
+                  {t("nav.sign_out", "Log Out")}
                 </button>
               </div>
             </div>

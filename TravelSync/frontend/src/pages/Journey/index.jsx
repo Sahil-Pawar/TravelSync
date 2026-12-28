@@ -9,6 +9,7 @@ import L from "leaflet";
 import toast from "react-hot-toast";
 import { getTrips } from "../../api/tripApi";
 import { getTripItinerary } from "../../api/itineraryApi";
+import { soundFx } from "../../utils/soundEffects";
 import {
   FaLandmark,
   FaUtensils,
@@ -99,6 +100,17 @@ function JourneyPage() {
   const [isTracking, setIsTracking] = useState(true);
   const [activities, setActivities] = useState([]);
   const [activeMembers, setActiveMembers] = useState([]);
+  const [userVehicle, setUserVehicle] = useState(
+    () => localStorage.getItem("travelsync_user_vehicle") || "car"
+  );
+  const [showTelemetry, setShowTelemetry] = useState(true);
+
+  const handleVehicleChange = (v) => {
+    setUserVehicle(v);
+    localStorage.setItem("travelsync_user_vehicle", v);
+    soundFx.playEngineRev();
+    toast.success(`Switched vehicle to ${v.toUpperCase()}! 🚦`);
+  };
   
   // Live user location (current physical position)
   const [userLocation, setUserLocation] = useState(() => {
@@ -290,22 +302,25 @@ function JourneyPage() {
         ) : null}
 
         {/* Header Section */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div className="ts-card p-5 sm:p-6 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
           <div>
-            <h1 className="text-3xl font-extrabold text-slate-800 tracking-tight flex items-center gap-3">
-              <FaMapMarkedAlt className="text-blue-600" /> {t('journey.title', 'Live Journey & Directions')}
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#172B3A] tracking-tight flex items-center gap-2.5">
+              <span className="w-10 h-10 rounded-xl bg-[#E6F2F6] text-[#176B87] flex items-center justify-center text-lg shrink-0">
+                <FaMapMarkedAlt />
+              </span>
+              {t('journey.title', 'Live Journey & Directions')}
             </h1>
-            <p className="text-gray-500 text-sm mt-1">
-              {t('journey.subtitle', 'Track live companion coordinates, find separated members, and navigate with turn-by-turn directions.')}
+            <p className="text-[#5B7083] text-xs sm:text-sm mt-1">
+              {t('journey.subtitle', 'Track route milestones, navigate with turn-by-turn directions, and keep your family safe.')}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
             {/* Trip Selector */}
             <select
               value={selectedTripId}
               onChange={(e) => setSelectedTripId(e.target.value)}
-              className="bg-white border border-gray-200 text-slate-700 text-sm rounded-xl px-4 py-2.5 outline-none focus:ring-2 focus:ring-blue-500 font-semibold shadow-sm min-w-[200px]"
+              className="bg-[#F8FAFC] border border-slate-200 text-[#172B3A] text-xs sm:text-sm rounded-xl px-4 py-2.5 outline-none focus:ring-2 focus:ring-[#176B87]/25 focus:border-[#176B87] font-semibold min-w-[190px]"
             >
               {trips.map(trip => (
                 <option key={trip.id} value={trip.id}>
@@ -313,17 +328,17 @@ function JourneyPage() {
                 </option>
               ))}
             </select>
-            
+
             {/* Tracking Toggle */}
             <button
               onClick={() => setIsTracking(!isTracking)}
-              className={`px-4 py-2.5 rounded-xl font-bold text-sm shadow-md transition flex items-center justify-center gap-2 ${
-                isTracking 
-                  ? "bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200"
-                  : "bg-emerald-500 text-white hover:bg-emerald-600 shadow-emerald-500/20"
+              className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2 cursor-pointer ${
+                isTracking
+                  ? "bg-[#E6F2F6] text-[#176B87] border border-[#64B5D0]/40 hover:bg-[#D7ECF2]"
+                  : "bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm"
               }`}
             >
-              <FaPlaneDeparture className={isTracking ? "animate-pulse text-blue-600" : ""} />
+              <FaPlaneDeparture className={isTracking ? "animate-pulse text-[#176B87]" : ""} />
               {isTracking ? "Live Sharing Active" : "Start Tracking"}
             </button>
 
@@ -365,6 +380,31 @@ function JourneyPage() {
               <FaExclamationTriangle />
               {isSosActive ? "SOS Beacon Active!" : "I'm Lost / SOS"}
             </button>
+
+            {/* Vehicle Mode Selector */}
+            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200/90 shadow-inner">
+              {[
+                { id: "car", icon: "🚗", label: "Car" },
+                { id: "bike", icon: "🏍️", label: "Bike" },
+                { id: "suv", icon: "🚙", label: "SUV" },
+                { id: "bus", icon: "🚌", label: "Bus" },
+                { id: "walk", icon: "🎒", label: "Walk" },
+              ].map((veh) => (
+                <button
+                  key={veh.id}
+                  onClick={() => handleVehicleChange(veh.id)}
+                  className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-black transition ${
+                    userVehicle === veh.id
+                      ? "bg-white text-blue-600 shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                  title={`Travel in ${veh.label} Mode`}
+                >
+                  <span>{veh.icon}</span>
+                  <span className="hidden sm:inline">{veh.label}</span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -386,6 +426,39 @@ function JourneyPage() {
             </div>
           </div>
 
+          {/* Floating Road Telemetry HUD */}
+          {showTelemetry && (
+            <div className="absolute bottom-6 right-6 z-[1000] bg-slate-900/90 backdrop-blur-xl border border-slate-700/80 rounded-2xl p-3.5 shadow-2xl text-white space-y-2 select-none min-w-[210px] animate-in fade-in slide-in-from-bottom-3 pointer-events-auto">
+              <div className="flex items-center justify-between text-[11px] font-black uppercase text-slate-400 border-b border-slate-800 pb-1.5">
+                <span className="flex items-center gap-1.5 text-cyan-400">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  Road Telemetry
+                </span>
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-cyan-300 font-extrabold uppercase">
+                  {userVehicle}
+                </span>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-2 text-center">
+                <div className="p-2 rounded-xl bg-slate-800/80 border border-slate-700/50">
+                  <div className="text-[10px] font-bold text-slate-400 uppercase">Speed</div>
+                  <div className="text-base font-black text-amber-400">
+                    {userVehicle === 'walk' ? '4.8' : userVehicle === 'bike' ? '54' : userVehicle === 'bus' ? '65' : '78'} <span className="text-[9px] text-slate-400">KM/H</span>
+                  </div>
+                </div>
+                <div className="p-2 rounded-xl bg-slate-800/80 border border-slate-700/50">
+                  <div className="text-[10px] font-bold text-slate-400 uppercase">Heading</div>
+                  <div className="text-base font-black text-emerald-400">SW 210°</div>
+                </div>
+              </div>
+
+              <div className="text-[11px] text-slate-300 flex items-center justify-between pt-0.5">
+                <span className="text-slate-400">GPS Signal:</span>
+                <span className="text-emerald-400 font-bold">● High Accuracy</span>
+              </div>
+            </div>
+          )}
+
           <MapContainer
             center={[20.5937, 78.9629]}
             zoom={5}
@@ -402,6 +475,7 @@ function JourneyPage() {
               tripId={selectedTripId}
               isTracking={isTracking}
               isSosActive={isSosActive}
+              userVehicle={userVehicle}
               onMembersChange={setActiveMembers}
             />
 

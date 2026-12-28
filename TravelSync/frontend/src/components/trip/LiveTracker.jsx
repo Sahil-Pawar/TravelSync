@@ -46,8 +46,36 @@ const calculateDistance = (lat1, lon1, lat2, lon2) => {
   return `${(d / 1000).toFixed(1)} km away`;
 };
 
-// Custom pulsing icon (Blue for normal, Purple for You, Glowing Red Radar for SOS)
-const createPulsingIcon = (name, isSos = false, isYou = false) => {
+const VEHICLE_CONFIG = {
+  car: {
+    label: "Expedition SUV",
+    svg: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>`,
+    color: "#3b82f6",
+  },
+  bike: {
+    label: "Adventure Bike",
+    svg: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M19.44 9.03L15.41 5H11v2h3.59l2 2H5c-2.8 0-5 2.2-5 5s2.2 5 5 5c2.46 0 4.45-1.69 4.9-4h4.2c.45 2.31 2.44 4 4.9 4 2.8 0 5-2.2 5-5 0-2.39-1.63-4.39-3.56-4.97zM7.82 15c-.4 1.17-1.49 2-2.82 2-1.65 0-3-1.35-3-3s1.35-3 3-3c1.33 0 2.42.83 2.82 2H5v2h2.82zm11.18 2c-1.65 0-3-1.35-3-3s1.35-3 3-3 3 1.35 3 3-1.35 3-3 3z"/></svg>`,
+    color: "#0ea5e9",
+  },
+  suv: {
+    label: "4x4 Cruiser",
+    svg: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>`,
+    color: "#10b981",
+  },
+  bus: {
+    label: "Sleeper Coach",
+    svg: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M4 16c0 .88.39 1.67 1 2.22V20c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h8v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10zm3.5 1c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6H6V6h12v5z"/></svg>`,
+    color: "#8b5cf6",
+  },
+  walk: {
+    label: "Trekker",
+    svg: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7z"/></svg>`,
+    color: "#10b981",
+  },
+};
+
+// Modern luxury vector radar pin
+const createPulsingIcon = (name, isSos = false, isYou = false, vehicleType = "car") => {
   if (isSos) {
     return L.divIcon({
       className: "custom-sos-marker-icon",
@@ -72,24 +100,28 @@ const createPulsingIcon = (name, isSos = false, isYou = false) => {
     });
   }
 
-  const bgColor = isYou ? "linear-gradient(135deg, #8b5cf6, #6d28d9)" : "linear-gradient(135deg, #3b82f6, #1d4ed8)";
+  const vInfo = VEHICLE_CONFIG[vehicleType] || VEHICLE_CONFIG.car;
+  const gradient = isYou
+    ? "linear-gradient(135deg, #4f46e5, #3b82f6)"
+    : "linear-gradient(135deg, #0284c7, #0f172a)";
 
   return L.divIcon({
     className: "custom-marker-icon",
     html: `
       <div style="position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer;">
-        <div style="position: absolute; width: 34px; height: 34px; background-color: ${isYou ? "#a78bfa" : "#60a5fa"}; border-radius: 50%; opacity: 0.5; animation: ping 2s infinite;"></div>
-        <div style="position: relative; z-index: 10; width: 34px; height: 34px; background: ${bgColor}; border: 2px solid #ffffff; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: 900; font-size: 12px;">
-          ${isYou ? "You" : name.charAt(0).toUpperCase()}
+        <div style="position: absolute; width: 44px; height: 44px; background-color: ${isYou ? "rgba(99,102,241,0.25)" : "rgba(14,165,233,0.25)"}; border: 1.5px solid ${isYou ? "#6366f1" : "#38bdf8"}; border-radius: 50%; animation: ping 3s cubic-bezier(0, 0, 0.2, 1) infinite;"></div>
+        <div style="position: relative; z-index: 10; width: 38px; height: 38px; background: ${gradient}; border: 2.5px solid #ffffff; box-shadow: 0 8px 24px rgba(0,0,0,0.35); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white;">
+          ${vInfo.svg}
         </div>
-        <div style="margin-top: 2px; background-color: rgba(15, 23, 42, 0.85); color: #ffffff; font-weight: 700; font-size: 9px; padding: 1px 6px; border-radius: 6px; box-shadow: 0 2px 4px rgba(0,0,0,0.2); white-space: nowrap;">
-          ${name}
+        <div style="margin-top: 3px; background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(8px); color: #f8fafc; font-weight: 800; font-size: 10px; padding: 2px 8px; border-radius: 9999px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); white-space: nowrap; border: 1px solid rgba(255,255,255,0.15); display: flex; align-items: center; gap: 5px;">
+          <span style="display: inline-block; width: 5px; height: 5px; border-radius: 50%; background-color: #10b981; box-shadow: 0 0 6px #10b981;"></span>
+          ${isYou ? `${name} (You)` : name}
         </div>
       </div>
     `,
-    iconSize: [40, 40],
-    iconAnchor: [20, 20],
-    popupAnchor: [0, -20],
+    iconSize: [46, 46],
+    iconAnchor: [23, 23],
+    popupAnchor: [0, -23],
   });
 };
 
@@ -116,7 +148,13 @@ const CITY_COORDINATES = {
   rishikesh: { lat: 30.0869, lng: 78.2676 },
 };
 
-export default function LiveTracker({ tripId, isTracking, isSosActive, onMembersChange }) {
+export default function LiveTracker({
+  tripId,
+  isTracking,
+  isSosActive,
+  userVehicle = "car",
+  onMembersChange,
+}) {
   const map = useMap();
   const { addNotification } = useNotifications();
   const watchIdRef = useRef(null);
@@ -182,6 +220,7 @@ export default function LiveTracker({ tripId, isTracking, isSosActive, onMembers
       clientId: clientIdRef.current,
       userEmail: myEmail,
       userName: myName,
+      vehicleType: userVehicle,
       latitude: lat,
       longitude: lng,
       isSos: Boolean(sosState),
@@ -207,7 +246,7 @@ export default function LiveTracker({ tripId, isTracking, isSosActive, onMembers
     if (myPosition) {
       broadcastMyLocation(myPosition.lat, myPosition.lng, isSosActive);
     }
-  }, [isSosActive, tripId]);
+  }, [isSosActive, tripId, userVehicle]);
 
   // 1. Cross-Window / Cross-Tab Broadcast Synchronization
   useEffect(() => {
@@ -266,6 +305,7 @@ export default function LiveTracker({ tripId, isTracking, isSosActive, onMembers
           lat: data.latitude,
           lng: data.longitude,
           name: data.userName || data.userEmail?.split("@")[0] || "Companion",
+          vehicleType: data.vehicleType || "car",
           isSos: Boolean(data.isSos),
           timestamp: data.timestamp || Date.now(),
         },
@@ -406,21 +446,23 @@ export default function LiveTracker({ tripId, isTracking, isSosActive, onMembers
           )}
           <Marker
             position={[myPosition.lat, myPosition.lng]}
-            icon={createPulsingIcon(myName || "You", isSosActive, true)}
+            icon={createPulsingIcon(myName || "You", isSosActive, true, userVehicle)}
           >
             <Popup>
-              <div className="text-center font-sans p-1 min-w-[180px]">
+              <div className="text-center font-sans p-1 min-w-[190px]">
                 <div className="flex items-center justify-center gap-2 mb-1.5">
                   <div
-                    className={`w-8 h-8 rounded-full flex items-center justify-center text-white font-black text-xs ${
+                    className={`w-9 h-9 rounded-full flex items-center justify-center text-white font-black text-sm shadow-md ${
                       isSosActive ? "bg-red-600 animate-bounce" : "bg-purple-600"
                     }`}
                   >
-                    {isSosActive ? "🚨" : (myName ? myName.charAt(0).toUpperCase() : "Y")}
+                    {isSosActive ? "🚨" : (VEHICLE_CONFIG[userVehicle]?.icon || "🚗")}
                   </div>
                   <div className="text-left">
                     <h4 className="font-extrabold text-slate-800 text-sm m-0">{myName} (You)</h4>
-                    <span className="text-[10px] text-purple-600 font-extrabold">Active Device</span>
+                    <span className="text-[10px] text-purple-600 font-extrabold flex items-center gap-1">
+                      <span>{VEHICLE_CONFIG[userVehicle]?.label || "Car"} Mode</span>
+                    </span>
                   </div>
                 </div>
 
@@ -440,6 +482,7 @@ export default function LiveTracker({ tripId, isTracking, isSosActive, onMembers
         const distanceStr = myPosition
           ? calculateDistance(myPosition.lat, myPosition.lng, data.lat, data.lng)
           : null;
+        const compVehicle = VEHICLE_CONFIG[data.vehicleType] || VEHICLE_CONFIG.car;
 
         return (
           <React.Fragment key={email}>
@@ -458,17 +501,17 @@ export default function LiveTracker({ tripId, isTracking, isSosActive, onMembers
             )}
             <Marker
               position={[data.lat, data.lng]}
-              icon={createPulsingIcon(data.name, data.isSos, false)}
+              icon={createPulsingIcon(data.name, data.isSos, false, data.vehicleType || "car")}
             >
               <Popup>
                 <div className="text-center font-sans p-1 min-w-[200px]">
                   <div className="flex items-center gap-2 mb-2 pb-2 border-b border-gray-100">
                     <div
-                      className={`w-9 h-9 rounded-full flex items-center justify-center text-white font-extrabold text-xs shadow-md ${
+                      className={`w-9 h-9 rounded-full flex items-center justify-center text-white font-extrabold text-sm shadow-md ${
                         data.isSos ? "bg-red-600 animate-bounce" : "bg-blue-600"
                       }`}
                     >
-                      {data.isSos ? "🚨" : data.name.charAt(0).toUpperCase()}
+                      {data.isSos ? "🚨" : compVehicle.icon}
                     </div>
                     <div className="text-left flex-1">
                       <h4 className="font-extrabold text-slate-800 text-sm leading-tight m-0">
@@ -476,7 +519,7 @@ export default function LiveTracker({ tripId, isTracking, isSosActive, onMembers
                       </h4>
                       <span className={`text-[10px] font-bold flex items-center gap-1 mt-0.5 ${data.isSos ? "text-red-600" : "text-emerald-600"}`}>
                         <span className={`w-1.5 h-1.5 rounded-full ${data.isSos ? "bg-red-500" : "bg-emerald-500"} animate-pulse`}></span>{" "}
-                        {data.isSos ? "🚨 SEPARATED / SOS" : "Live Now"}
+                        {data.isSos ? "🚨 SEPARATED / SOS" : `${compVehicle.label} • Live`}
                       </span>
                     </div>
                   </div>

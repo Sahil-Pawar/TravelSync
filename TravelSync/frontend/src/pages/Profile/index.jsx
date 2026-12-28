@@ -155,13 +155,15 @@ function ProfilePage() {
         </div>
 
         {/* Profile Card Banner */}
-        <div className="bg-white rounded-3xl overflow-hidden border border-gray-100 shadow-sm">
-          <div className="h-44 bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-500"></div>
+        <div className="bg-white rounded-3xl overflow-hidden border border-slate-200/80 shadow-sm">
+          <div className="h-44 ts-hero-gradient relative">
+            <div className="absolute -right-10 -bottom-10 w-64 h-64 rounded-full bg-[#FF8A65]/18 blur-3xl pointer-events-none" />
+          </div>
           <div className="px-6 sm:px-8 pb-8">
-            <div className="flex flex-col sm:flex-row items-center sm:items-end justify-between -mt-16 gap-6">
+            <div className="flex flex-col sm:flex-row items-center sm:items-end justify-between -mt-16 gap-6 relative z-10">
               <div className="flex flex-col sm:flex-row items-center gap-5">
                 <div className="relative w-32 h-32 rounded-3xl bg-white p-1.5 shadow-xl">
-                  <div className="w-full h-full rounded-2xl bg-gradient-to-tr from-blue-600 to-cyan-500 flex items-center justify-center text-white text-5xl shadow-inner select-none">
+                  <div className="w-full h-full rounded-2xl bg-gradient-to-br from-[#176B87] to-[#64B5D0] flex items-center justify-center text-white text-5xl shadow-inner select-none">
                     {avatar}
                   </div>
                 </div>
@@ -216,7 +218,8 @@ function ProfilePage() {
         </div>
 
         {/* Profile Completion Progress Bar Card */}
-        <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-950 text-white rounded-3xl p-6 sm:p-8 shadow-xl space-y-5">
+        <div className="bg-[#172B3A] text-white rounded-3xl p-6 sm:p-8 shadow-lg space-y-5 relative overflow-hidden">
+          <div className="absolute -top-16 -right-16 w-64 h-64 rounded-full bg-[#64B5D0]/15 blur-3xl pointer-events-none" />
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
               <span className="text-[10px] font-extrabold uppercase tracking-widest bg-blue-500/30 text-blue-300 border border-blue-400/30 px-3 py-1 rounded-full">

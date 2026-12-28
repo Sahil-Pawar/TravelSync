@@ -1,9 +1,9 @@
 import { Link } from "react-router-dom";
-import { FaCompass, FaArrowRight, FaGlobe } from "react-icons/fa";
+import { FaCompass, FaArrowRight, FaGlobe, FaBus, FaMagic } from "react-icons/fa";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 
-function Navbar() {
+function Navbar({ onReplayIntro }) {
   const token = localStorage.getItem("token");
   const { t, i18n } = useTranslation();
 
@@ -14,28 +14,38 @@ function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-white/85 backdrop-blur-2xl border-b border-white/80 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.04)]">
-      <nav className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
+    <header className="sticky top-0 z-40 bg-white/85 backdrop-blur-2xl border-b border-white/80 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.04)] select-none">
+      <nav className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between">
         {/* Logo */}
         <Link
           to="/"
           className="flex items-center gap-3 group"
         >
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-cyan-500 text-white flex items-center justify-center text-xl shadow-md shadow-blue-500/25 group-hover:scale-105 transition-transform duration-300">
+          <div className="relative w-10 h-10 rounded-2xl bg-[#176B87] text-white flex items-center justify-center text-xl shadow-md shadow-[#176B87]/25 group-hover:scale-105 transition-transform duration-300">
             <FaCompass className="group-hover:rotate-45 transition-transform duration-500" />
+            <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-[#FF8A65] border-2 border-white" />
           </div>
           <div>
-            <span className="text-2xl font-extrabold bg-gradient-to-r from-blue-700 via-indigo-600 to-cyan-600 bg-clip-text text-transparent tracking-tight">
+            <span className="text-2xl font-extrabold text-[#172B3A] tracking-tight">
               {t('common.app_name', 'TravelSync')}
             </span>
           </div>
         </Link>
 
         {/* Desktop Navigation */}
-        <ul className="hidden md:flex items-center gap-8 font-semibold text-sm text-slate-600">
+        <ul className="hidden lg:flex items-center gap-7 font-semibold text-sm text-slate-600">
           <li>
             <Link to="/" className="hover:text-blue-600 transition">
               {t('nav.dashboard', 'Home')}
+            </Link>
+          </li>
+          <li>
+            <Link
+              to="/ai-planner"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FFF1EC] border border-[#FF8A65]/30 text-[#D95B34] font-bold hover:bg-[#FFE4DA] transition"
+            >
+              <FaMagic className="text-[#FF8A65] text-xs" />
+              <span>AI Planner</span>
             </Link>
           </li>
           <li>
@@ -48,15 +58,22 @@ function Navbar() {
               {t('landing.destinations_badge', 'Destinations')}
             </a>
           </li>
-          <li>
-            <Link to="/tourist" className="hover:text-blue-600 transition font-bold text-amber-600">
-              {t('nav.tourist_portal', 'Family Travel Pass')}
-            </Link>
-          </li>
         </ul>
 
         {/* Action Buttons */}
         <div className="flex items-center gap-2 sm:gap-3">
+          {/* Replay Road Animation Button */}
+          {onReplayIntro && (
+            <button
+              onClick={onReplayIntro}
+              title="Watch Road Vehicles Animation"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-600 text-xs font-bold transition border border-slate-200"
+            >
+              <FaBus className="text-blue-600 text-xs" />
+              <span>Road Intro</span>
+            </button>
+          )}
+
           {/* Language Toggle Pill */}
           <button
             onClick={toggleLanguage}
@@ -71,7 +88,7 @@ function Navbar() {
           {token ? (
             <Link
               to="/dashboard"
-              className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white px-4 sm:px-5 py-2.5 rounded-2xl font-bold text-sm shadow-md shadow-blue-500/20 transition transform hover:-translate-y-0.5"
+              className="inline-flex items-center gap-2 bg-[#176B87] hover:bg-[#12566D] text-white px-4 sm:px-5 py-2.5 rounded-xl font-bold text-sm shadow-md shadow-[#176B87]/20 transition active:scale-[0.98]"
             >
               <span>{t('nav.dashboard', 'Dashboard')}</span>
               <FaArrowRight className="text-xs" />
@@ -80,13 +97,13 @@ function Navbar() {
             <>
               <Link
                 to="/login"
-                className="text-slate-700 hover:text-blue-600 font-bold text-xs sm:text-sm px-3 sm:px-4 py-2.5 transition"
+                className="text-[#172B3A] hover:text-[#176B87] font-bold text-xs sm:text-sm px-2.5 sm:px-3.5 py-2.5 transition"
               >
                 {t('common.login', 'Log In')}
               </Link>
               <Link
                 to="/register"
-                className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white px-4 sm:px-5 py-2.5 rounded-2xl font-bold text-xs sm:text-sm shadow-md shadow-blue-500/20 transition transform hover:-translate-y-0.5"
+                className="bg-[#176B87] hover:bg-[#12566D] text-white px-3.5 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm shadow-md shadow-[#176B87]/20 transition active:scale-[0.98]"
               >
                 {t('landing.start_planning', 'Get Started')}
               </Link>

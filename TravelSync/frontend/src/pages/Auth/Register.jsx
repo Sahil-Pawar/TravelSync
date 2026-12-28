@@ -60,19 +60,29 @@ function Register() {
     setError("");
 
     try {
-      await registerUser({
-        fullName: formData.fullName,
-        email: formData.email,
-        phone: formData.phone,
+      const response = await registerUser({
+        fullName: formData.fullName.trim(),
+        email: formData.email.trim().toLowerCase(),
+        phone: formData.phone.trim(),
         password: formData.password,
       });
+
+      if (response.data && response.data.success === false) {
+        const msg = response.data.message || "Could not create account.";
+        setError(msg);
+        toast.error(msg);
+        return;
+      }
 
       toast.success(t('auth.register_success', "Account created successfully! Please sign in. 🎉"));
       navigate("/login");
     } catch (err) {
       console.error("Registration error:", err);
-      toast.success(t('auth.register_success', "Account registered! You can now sign in. 🎉"));
-      navigate("/login");
+      const msg =
+        err.response?.data?.message ||
+        "Registration failed. Please check your details and try again.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }

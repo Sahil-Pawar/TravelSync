@@ -64,7 +64,6 @@
     "memories": "Memories Vault",
     "profile": "Profile",
     "settings": "Settings",
-    "tourist_portal": "Family Travel Pass",
     "admin": "Admin Portal",
     "sign_out": "Sign Out",
     "search_placeholder": "Search trips, itineraries, destinations...",
@@ -141,7 +140,7 @@
   "dashboard": {
     "title": "Travel Dashboard",
     "welcome_user": "Welcome back",
-    "welcome_subtitle": "Plan itineraries, track group expenses, share travel passes, and organize unforgettable family memories together.",
+    "welcome_subtitle": "Plan itineraries, track group expenses, and organize unforgettable family memories together.",
     "plan_new_trip": "Plan New Trip",
     "budget_split": "Budget & Splitwise",
     "total_trips": "Total Trips",
@@ -159,7 +158,6 @@
     "action_live_journey": "Live GPS Tracking",
     "action_checklist": "Packing Checklist",
     "action_memories": "Upload Memories",
-    "action_tourist_portal": "Tourist Portal",
     "budget_overview_title": "Expense & Budget Overview",
     "recent_activity_title": "Recent Travel Activity",
     "travel_goals_title": "Travel Goals & Milestones"
@@ -274,21 +272,6 @@
     "location_label": "Photo Location",
     "download_album": "Download Album",
     "no_memories_yet": "No photos added yet. Upload your first travel memory!"
-  },
-  "tourist": {
-    "portal_title": "Family Travel Pass",
-    "welcome_banner": "Welcome, Family Member!",
-    "tour_itinerary": "Family Trip Schedule",
-    "package_price": "Total Family Trip Budget",
-    "paid_amount": "Your Contribution Paid",
-    "balance_due": "Your Remaining Share",
-    "pay_remaining": "Settle Your Share via UPI",
-    "download_ticket": "Download Family Pass",
-    "view_invoice": "View Trip Summary Voucher",
-    "tour_director": "Trip Lead / Family Organizer",
-    "hotel_details": "Resort & Accommodation",
-    "transport_details": "Vehicle & Travel Details",
-    "emergency_hotline": "Family Emergency Helpline"
   },
   "settings": {
     "title": "Settings & Preferences",
