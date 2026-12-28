@@ -5,7 +5,7 @@ import InteractiveRoadHighway from "../../components/common/InteractiveRoadHighw
 import AIFeaturesShowcase from "../../components/features/AIFeaturesShowcase";
 import Features from "../../components/features/Features";
 import Destinations from "../../components/destinations/Destinations";
-import HowItWorks from "../../components/howItWorks/HowItWorks";
+import HowItWorks from "../../components/HowItWorks/HowItWorks";
 import Footer from "../../components/footer/Footer";
 import RoadJourneyIntro from "../../components/common/RoadJourneyIntro";
 
